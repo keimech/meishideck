@@ -144,7 +144,7 @@ object TextParser {
         val jobTitle = extractJobTitle(lines, address)
         val allPhones = (phone.lines() + mobile.lines()).filter { it.isNotBlank() }
         val (personName, companyName) = extractNameAndCompany(lines, email, allPhones, website, jobTitle, address)
-        val phoneticName = extractPhoneticName(lines, personName)
+        val phoneticName = extractPhoneticName(lines, personName, companyName)
         val handwrittenDate = extractHandwrittenDate(lines)
         val handwrittenNote = extractHandwrittenNote(lines, setOf(email, website, address, jobTitle, personName, companyName, phone, mobile))
 
@@ -327,7 +327,7 @@ object TextParser {
         return notes.joinToString("\n")
     }
 
-    private fun extractPhoneticName(lines: List<String>, personName: String): String {
+    private fun extractPhoneticName(lines: List<String>, personName: String, companyName: String = ""): String {
         if (personName.isBlank()) return ""
 
         val hasKanaOnly = personName.all { c ->
@@ -337,26 +337,44 @@ object TextParser {
             return CjkUtils.katakanaToHiragana(personName)
         }
 
+        val excludeLower = COMPANY_INDICATORS + JOB_TITLE_KEYWORDS
+        val companyLower = companyName.lowercase()
+
         for (line in lines) {
-            if (line == personName) continue
+            if (line == personName || (companyName.isNotBlank() && line == companyName)) continue
             val trimmed = line.trim()
+            val lower = trimmed.lowercase()
+            if (excludeLower.any { lower.contains(it) }) continue
+
             val isKanaReading = trimmed.length in 2..20 && trimmed.all { c ->
                 c == ' ' || (c.code in 0x3040..0x309F) || (c.code in 0x30A0..0x30FF)
             }
             if (isKanaReading && (trimmed.contains(" ") || trimmed.length in 2..8)) {
-                return CjkUtils.katakanaToHiragana(trimmed)
+                val converted = CjkUtils.katakanaToHiragana(trimmed)
+                if (converted != companyName && !COMPANY_INDICATORS.any { converted.contains(it) }) {
+                    return converted
+                }
             }
         }
 
         for (line in lines) {
-            if (line == personName) continue
+            if (line == personName || (companyName.isNotBlank() && line == companyName)) continue
             val trimmed = line.trim()
+            val lower = trimmed.lowercase()
+            if (excludeLower.any { lower.contains(it) }) continue
+            if (companyLower.isNotBlank() && companyLower.contains(lower)) continue
+
             val isRomajiName = trimmed.length in 3..25 &&
                     trimmed.split(WHITESPACE).size in 1..3 &&
                     trimmed.all { it.isLetter() || it == ' ' || it == '-' }
-            if (isRomajiName && !JOB_TITLE_KEYWORDS.any { trimmed.lowercase().contains(it) }) {
+
+            val commonBusinessWords = setOf("inc", "corp", "co", "ltd", "group", "solutions", "services", "tech", "global", "japan", "studio", "lab", "system", "systems", "company", "limited")
+            val words = lower.split(WHITESPACE)
+            if (isRomajiName && words.none { commonBusinessWords.contains(it) }) {
                 val converted = CjkUtils.romajiToHiragana(trimmed)
-                if (converted.isNotBlank()) return converted
+                if (converted.isNotBlank() && converted != companyName && !COMPANY_INDICATORS.any { converted.contains(it) }) {
+                    return converted
+                }
             }
         }
 

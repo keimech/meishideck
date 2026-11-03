@@ -13,10 +13,10 @@ import com.google.mlkit.genai.schema.annotations.Guide
 
 @Generable("Structured contact details extracted from a business card")
 data class GenerableParsedContact(
-    @Guide(description = "Full name of the person (e.g. 山田 太郎, John Smith). Exclude department names, division names, affiliations, and company names (e.g. 営業部, 開発本部, Sales Dept). If both Japanese and English names are present, ALWAYS prefer the Japanese name. If surname and given name are separated by wide spaces or on separate lines, join them into a single full name (e.g. 山田 太郎). Exclude honorifics like 様, 殿")
+    @Guide(description = "Full name of the person (e.g. 山田 太郎, John Smith, 張小明, 김철수). Exclude department names, division names, affiliations, and company names (e.g. 営業部, 開発本部, Sales Dept). If both Japanese and English names are present, ALWAYS prefer the Japanese name. Normalize any erratic spaces or character fragmentation in the OCR text (e.g. 田　中正　人 -> 田中 正人, J o h n S m i t h -> John Smith) into clean standard formatting with a single space between surname and given name. Exclude honorifics like 様, 殿")
     val personName: String = "",
 
-    @Guide(description = "Furigana or phonetic reading of the person's name in Hiragana (e.g. やまだ たろう). Extract from Furigana/Katakana/Romaji reading on the card if present, or generate the standard Hiragana reading for the Japanese Kanji name.")
+    @Guide(description = "Furigana or phonetic reading of the person's name in Hiragana (e.g. やまだ たろう). ONLY extract Furigana reading for the person's name (personName). NEVER extract company names, department names, English corporate words (Inc, Corp, Co, Ltd, Group, Solutions), or website URLs into phoneticName. If no phonetic reading for personName is present on the card, leave phoneticName empty ('').")
     val phoneticName: String = "",
 
     @Guide(description = "Full official company or organization name (e.g. 株式会社サンプル, Acme Corp). Include corporate suffixes like 株式会社, 有限会社, 合同会社, Ltd., Inc., Co.")
@@ -141,15 +141,15 @@ class GeminiContactParser {
             val candidate = response.candidates.firstOrNull()?.response
             if (candidate != null) {
                 TextParser.ParsedContact(
-                    personName = candidate.personName,
-                    phoneticName = candidate.phoneticName,
-                    companyName = candidate.companyName,
-                    jobTitle = candidate.jobTitle,
+                    personName = CjkUtils.normalizeSpacing(candidate.personName),
+                    phoneticName = CjkUtils.normalizeSpacing(candidate.phoneticName),
+                    companyName = CjkUtils.normalizeSpacing(candidate.companyName),
+                    jobTitle = CjkUtils.normalizeSpacing(candidate.jobTitle),
                     phone = candidate.phone,
                     mobile = candidate.mobile,
                     email = candidate.email,
                     website = candidate.website,
-                    address = candidate.address,
+                    address = CjkUtils.normalizeSpacing(candidate.address),
                     handwrittenNote = candidate.handwrittenNote,
                     handwrittenDate = candidate.handwrittenDate
                 )

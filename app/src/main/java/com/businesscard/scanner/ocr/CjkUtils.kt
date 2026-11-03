@@ -15,6 +15,49 @@ object CjkUtils {
 
     fun containsCjk(s: String) = s.any { isCjk(it) }
 
+    fun normalizeSpacing(text: String): String {
+        if (text.isBlank()) return text
+        val trimmed = text.trim()
+        val cleanedEnglish = fixFragmentedEnglish(trimmed)
+        return fixFragmentedCjk(cleanedEnglish)
+    }
+
+    private fun fixFragmentedEnglish(s: String): String {
+        val parts = s.split(Regex("\\s{2,}"))
+        return parts.map { part ->
+            val subWords = part.split(Regex("\\s+"))
+            if (subWords.isNotEmpty() && subWords.all { it.length == 1 && it[0].isLetter() }) {
+                subWords.joinToString("")
+            } else {
+                part
+            }
+        }.joinToString(" ")
+    }
+
+    private fun fixFragmentedCjk(s: String): String {
+        val parts = s.split(Regex("[\\s\\u3000]{2,}"))
+        if (parts.size == 2) {
+            val part1 = parts[0].replace(Regex("[\\s\\u3000]+"), "")
+            val part2 = parts[1].replace(Regex("[\\s\\u3000]+"), "")
+            if (part1.all { isCjk(it) } && part2.all { isCjk(it) }) {
+                return "$part1 $part2"
+            }
+        }
+
+        val normalizedSpaces = s.replace(Regex("[\\s\\u3000]+"), " ").trim()
+        if (!normalizedSpaces.any { isCjk(it) }) return s
+
+        val tokens = normalizedSpaces.split(" ").filter { it.isNotBlank() }
+        val tokenLengths = tokens.map { it.length }
+
+        if (tokenLengths == listOf(1, 2, 1) && tokens.all { token -> token.all { isCjk(it) } }) {
+            val condensed = tokens.joinToString("")
+            return "${condensed.substring(0, 2)} ${condensed.substring(2)}"
+        }
+
+        return normalizedSpaces
+    }
+
     fun katakanaToHiragana(s: String): String {
         val sb = StringBuilder()
         for (c in s) {

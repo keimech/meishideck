@@ -172,6 +172,14 @@ class TextParserTest {
         assertEquals("やまだ たろう", result.phoneticName)
     }
 
+    @Test fun `handwritten date and note extracted`() {
+        val ocr = "山田 太郎\n株式会社サンプル\n2024-10-15\nMet at convention, follow up next week regarding partnership"
+        val result = TextParser.parse(ocr)
+        assertEquals("山田 太郎", result.personName)
+        assertEquals("2024-10-15", result.handwrittenDate)
+        assertTrue(result.handwrittenNote.contains("Met at convention"))
+    }
+
     @Test fun `front and back texts combined`() {
         val result = TextParser.parse(
             frontText = "John Smith\nAcme Corp",

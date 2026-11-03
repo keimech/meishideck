@@ -226,6 +226,8 @@
     <string name="review_card_progress">%1$d / %2$d 件目</string>
     <string name="btn_save_and_next">登録して次へ</string>
     <string name="btn_skip_card">スキップ</string>
+    <string name="btn_prev_card">＜ 前へ</string>
+    <string name="btn_next_card">次へ ＞</string>
     <string name="btn_save_all_remaining">残りをすべて登録</string>
     <string name="review_completed_toast">%1$d 件の連絡先を保存しました</string>
     <string name="no_cards_to_review">スキャンされた名刺がありません</string>
@@ -239,4 +241,9 @@
     <string name="reparse_progress">Re-parsing cards… %1$d / %2$d</string>
     <string name="reparse_completed">Batch re-parse completed: %d cards updated!</string>
     <string name="reparse_no_eligible">No eligible cards found to re-parse</string>
+
+    <!-- Camera DoF & Zoom -->
+    <string name="zoom_1x">1.0x</string>
+    <string name="zoom_2x">2.0x (端のぼけ防止)</string>
+    <string name="camera_dof_tip">ヒント: 端の文字がぼけるときは少し離して 2.0x ズームをご利用ください</string>
 </resources>

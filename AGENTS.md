@@ -49,7 +49,7 @@ app/src/main/java/com/businesscard/scanner/
 │   ├── AutoTagger.kt           # Automatic tag classification logic
 │   ├── ParsedResult.kt         # Data model for intermediate batch scan results
 │   ├── BatchResultWrapper.kt   # Parcelable wrapper for passing batch scan items
-│   └── CjkUtils.kt             # CJK & Hangul character utilities
+│   └── CjkUtils.kt             # CJK, Hangul & multilingual space normalization utilities
 ├── ui/                         # UI Presentation Layer (Activities & ViewModels)
 │   ├── MainActivity.kt         # Main contacts list, search, tag filter, import/backup
 │   ├── ScanActivity.kt         # Camera/Gallery scan, OCR & Gemini Nano extraction
@@ -57,7 +57,7 @@ app/src/main/java/com/businesscard/scanner/
 │   ├── ReviewAdapter.kt        # ViewPager2 adapter for card review and inline field editing
 │   ├── ReviewViewModel.kt      # ViewModel for batch review persistence operations
 │   ├── ContactDetailActivity.kt# Contact details, interaction logs, rescan
-│   ├── EditContactActivity.kt   # Contact edit, manual tag management
+│   ├── EditContactActivity.kt   # Contact edit, card image display & zoom, manual tag management
 │   ├── MyCardActivity.kt       # Digital card creation, QR code, NFC tag write
 │   ├── MeetingRecorderActivity.kt # Speech-to-text recording & action extraction
 │   ├── MergeDuplicatesActivity.kt # Duplicate card detection & merging
@@ -82,9 +82,10 @@ app/src/main/java/com/businesscard/scanner/
 - Fallback: If Gemini Nano is unavailable on the device, the app seamlessly falls back to `TextParser.kt` (regex/heuristics).
 
 ### Scanning & Camera Features (`ScanActivity.kt`)
-- **CameraX Enhancements:** Uses `CAPTURE_MODE_MAXIMIZE_QUALITY` and tap-to-focus (`FocusMeteringAction`).
+- **CameraX Enhancements:** Uses `CAPTURE_MODE_MAXIMIZE_QUALITY`, tap-to-focus (`FocusMeteringAction`), pinch-to-zoom, `1.0x`/`2.0x` zoom quick toggles, and haptic vibration feedback on capture to confirm photo taking.
 - **System Camera Integration:** Supports launching external system camera app (`MediaStore.ACTION_IMAGE_CAPTURE`) for device-native camera processing.
-- **Continuous Batch Scan & Sequential Queue:** Non-blocking continuous capture mode backed by a background FIFO `Channel` queue (`ScanActivity`) that performs smart adaptive OCR + Gemini Nano extraction strictly one card at a time in order.
+- **Automatic Card Cropping:** Automatically detects text bounding box union to crop out surrounding background desk/surroundings, saving neatly framed card images.
+- **Continuous Batch Scan & Sequential Queue:** Non-blocking continuous capture mode backed by a background FIFO `Channel` queue (`ScanActivity`) that performs smart adaptive OCR + Gemini Nano extraction strictly one card at a time in order, draining and waiting for all queued images before opening the batch review screen.
 - **Smart Adaptive Dual-Pass OCR (`OcrHelper.kt`)**: Combines high-res raw image recognition with conditional gamma correction and edge sharpening for glare/shadow recovery without speed penalty for normal cards.
 - **Extracted Details Preview:** Instantly renders a card preview panel showing classified details (Name, Company, Title, Phone, Email, Address) upon scan.
 

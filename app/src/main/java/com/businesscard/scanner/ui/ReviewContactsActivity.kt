@@ -81,6 +81,20 @@ class ReviewContactsActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
+        binding.btnPrevCard.setOnClickListener {
+            val current = binding.viewPagerReview.currentItem
+            if (current > 0) {
+                binding.viewPagerReview.currentItem = current - 1
+            }
+        }
+
+        binding.btnNextCard.setOnClickListener {
+            val current = binding.viewPagerReview.currentItem
+            if (current < adapter.itemCount - 1) {
+                binding.viewPagerReview.currentItem = current + 1
+            }
+        }
+
         binding.btnSaveAllRemaining.setOnClickListener {
             val remaining = adapter.getRemainingItems()
             if (remaining.isNotEmpty()) {
@@ -110,8 +124,12 @@ class ReviewContactsActivity : AppCompatActivity() {
         if (remainingCount > 0) {
             val posDisplay = (currentPos + 1).coerceAtMost(remainingCount)
             supportActionBar?.subtitle = getString(R.string.review_card_progress, posDisplay, remainingCount)
+            binding.btnPrevCard.isEnabled = currentPos > 0
+            binding.btnNextCard.isEnabled = currentPos < remainingCount - 1
         } else {
             supportActionBar?.subtitle = null
+            binding.btnPrevCard.isEnabled = false
+            binding.btnNextCard.isEnabled = false
         }
     }
 

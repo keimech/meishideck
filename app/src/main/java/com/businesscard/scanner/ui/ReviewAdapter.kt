@@ -61,6 +61,19 @@ class ReviewAdapter(
         binding.editAddress.setText(item.address)
         binding.editTags.setText(item.tags)
 
+        enableTextSelectionInViewPager(
+            binding.editPersonName,
+            binding.editPhoneticName,
+            binding.editCompanyName,
+            binding.editJobTitle,
+            binding.editPhone,
+            binding.editMobile,
+            binding.editEmail,
+            binding.editWebsite,
+            binding.editAddress,
+            binding.editTags
+        )
+
         // Images
         if (item.frontImagePath.isNotBlank()) {
             binding.ivReviewFrontImage.visibility = View.VISIBLE
@@ -109,6 +122,18 @@ class ReviewAdapter(
             val adapterPos = holder.bindingAdapterPosition
             if (adapterPos != RecyclerView.NO_POSITION) {
                 onSkipClick(adapterPos)
+            }
+        }
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun enableTextSelectionInViewPager(vararg editTexts: com.google.android.material.textfield.TextInputEditText) {
+        for (et in editTexts) {
+            et.setOnTouchListener { v, event ->
+                if (event.action == android.view.MotionEvent.ACTION_DOWN || event.action == android.view.MotionEvent.ACTION_MOVE) {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                false
             }
         }
     }

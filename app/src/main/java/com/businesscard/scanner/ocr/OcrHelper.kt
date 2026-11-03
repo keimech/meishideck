@@ -9,8 +9,10 @@ import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -20,6 +22,75 @@ class OcrHelper {
     private val chinese = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
     private val japanese = TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
     private val korean = TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
+
+    suspend fun cropCardImage(path: String): Boolean = withContext(Dispatchers.IO) {
+        if (path.isBlank()) return@withContext false
+        val file = File(path)
+        if (!file.exists()) return@withContext false
+
+        val bitmap = try {
+            android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+        } catch (_: Exception) {
+            null
+        } ?: return@withContext false
+
+        return@withContext try {
+            val inputImage = InputImage.fromBitmap(bitmap, 0)
+            val visionText = suspendCancellableCoroutine<com.google.mlkit.vision.text.Text?> { cont ->
+                japanese.process(inputImage)
+                    .addOnSuccessListener { if (cont.isActive) cont.resume(it) }
+                    .addOnFailureListener { if (cont.isActive) cont.resume(null) }
+            }
+
+            if (visionText != null && visionText.textBlocks.isNotEmpty()) {
+                var minLeft = bitmap.width
+                var minTop = bitmap.height
+                var maxRight = 0
+                var maxBottom = 0
+                var hasValidBox = false
+
+                for (block in visionText.textBlocks) {
+                    val box = block.boundingBox ?: continue
+                    hasValidBox = true
+                    if (box.left < minLeft) minLeft = box.left
+                    if (box.top < minTop) minTop = box.top
+                    if (box.right > maxRight) maxRight = box.right
+                    if (box.bottom > maxBottom) maxBottom = box.bottom
+                }
+
+                if (hasValidBox && maxRight > minLeft && maxBottom > minTop) {
+                    val textWidth = maxRight - minLeft
+                    val textHeight = maxBottom - minTop
+
+                    val marginX = (textWidth * 0.15f).toInt().coerceAtLeast(20)
+                    val marginY = (textHeight * 0.15f).toInt().coerceAtLeast(20)
+
+                    val cropLeft = (minLeft - marginX).coerceIn(0, bitmap.width - 1)
+                    val cropTop = (minTop - marginY).coerceIn(0, bitmap.height - 1)
+                    val cropRight = (maxRight + marginX).coerceIn(cropLeft + 1, bitmap.width)
+                    val cropBottom = (maxBottom + marginY).coerceIn(cropTop + 1, bitmap.height)
+
+                    val cropWidth = cropRight - cropLeft
+                    val cropHeight = cropBottom - cropTop
+
+                    if (cropWidth > 100 && cropHeight > 100 && (cropWidth < bitmap.width * 0.95 || cropHeight < bitmap.height * 0.95)) {
+                        val croppedBitmap = android.graphics.Bitmap.createBitmap(bitmap, cropLeft, cropTop, cropWidth, cropHeight)
+                        java.io.FileOutputStream(file).use { out ->
+                            croppedBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, out)
+                        }
+                        croppedBitmap.recycle()
+                        bitmap.recycle()
+                        return@withContext true
+                    }
+                }
+            }
+            bitmap.recycle()
+            false
+        } catch (_: Exception) {
+            bitmap.recycle()
+            false
+        }
+    }
 
     suspend fun recognizeFile(context: Context, path: String): String {
         if (path.isBlank()) return ""
@@ -182,7 +253,8 @@ class OcrHelper {
         val lineBoxes = mutableListOf<LineBox>()
         for (block in visionText.textBlocks) {
             for (line in block.lines) {
-                val text = line.text.trim()
+                val rawText = line.text.trim()
+                val text = CjkUtils.normalizeSpacing(rawText)
                 if (text.isNotBlank()) {
                     val box = line.boundingBox
                     val top = box?.top ?: 0

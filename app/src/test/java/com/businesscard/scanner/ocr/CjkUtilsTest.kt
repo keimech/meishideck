@@ -62,4 +62,18 @@ class CjkUtilsTest {
     @Test fun `containsCjk - pure Latin false`() = assertFalse(CjkUtils.containsCjk("John Smith"))
     @Test fun `containsCjk - digits false`() = assertFalse(CjkUtils.containsCjk("12345"))
     @Test fun `containsCjk - empty string false`() = assertFalse(CjkUtils.containsCjk(""))
+
+    // ── normalizeSpacing ──
+
+    @Test fun `normalizeSpacing - Japanese name with erratic spaces`() {
+        org.junit.Assert.assertEquals("田中 正人", CjkUtils.normalizeSpacing("田　中正　人"))
+    }
+
+    @Test fun `normalizeSpacing - Japanese name 4 chars`() {
+        org.junit.Assert.assertEquals("山田 太郎", CjkUtils.normalizeSpacing("山　田　　太　郎"))
+    }
+
+    @Test fun `normalizeSpacing - English fragmented name`() {
+        org.junit.Assert.assertEquals("John Smith", CjkUtils.normalizeSpacing("J o h n  S m i t h"))
+    }
 }

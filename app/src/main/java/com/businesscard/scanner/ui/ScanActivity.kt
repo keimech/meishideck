@@ -46,6 +46,7 @@ class ScanActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityScanBinding
     private var imageCapture: ImageCapture? = null
+    private var currentCamera: Camera? = null
 
     private var frontImagePath = ""
     private var backImagePath = ""
@@ -64,7 +65,6 @@ class ScanActivity : AppCompatActivity() {
     // Thread-safe batch management
     private var capturedCount = 0
     private val batchResults: MutableList<ParsedResult> = Collections.synchronizedList(mutableListOf())
-    private val pendingParseJobs: MutableList<Job> = Collections.synchronizedList(mutableListOf())
 
     private val requestPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -107,6 +107,16 @@ class ScanActivity : AppCompatActivity() {
         binding.btnPhotoScan.setOnClickListener { openPhotoScan() }
         
         binding.btnReviewBatch.setOnClickListener { finishScanAndReview() }
+
+        binding.zoomToggleGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (isChecked) {
+                val ratio = when (checkedId) {
+                    R.id.btnZoom2x -> 2.0f
+                    else -> 1.0f
+                }
+                currentCamera?.cameraControl?.setZoomRatio(ratio)
+            }
+        }
 
         updateUI()
         updateBatchStatusUI()
@@ -217,10 +227,12 @@ class ScanActivity : AppCompatActivity() {
 
             try {
                 cameraProvider.unbindAll()
-                val camera = cameraProvider.bindToLifecycle(
+                currentCamera = cameraProvider.bindToLifecycle(
                     this, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageCapture
                 )
-                setupTapToFocus(camera)
+                val initialRatio = if (binding.zoomToggleGroup.checkedButtonId == R.id.btnZoom2x) 2.0f else 1.0f
+                currentCamera?.cameraControl?.setZoomRatio(initialRatio)
+                setupPinchToZoom(currentCamera!!)
             } catch (e: Exception) {
                 if (BuildConfig.DEBUG) Log.e(TAG, "Camera bind failed", e)
             }
@@ -228,9 +240,32 @@ class ScanActivity : AppCompatActivity() {
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun setupTapToFocus(camera: Camera) {
-        binding.viewFinder.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_UP) {
+    private fun setupPinchToZoom(camera: Camera) {
+        val scaleDetector = android.view.ScaleGestureDetector(this, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
+                val currentZoomState = camera.cameraInfo.zoomState.value ?: return false
+                val currentRatio = currentZoomState.zoomRatio
+                val newRatio = (currentRatio * detector.scaleFactor).coerceIn(
+                    currentZoomState.minZoomRatio,
+                    currentZoomState.maxZoomRatio.coerceAtMost(5.0f)
+                )
+                camera.cameraControl.setZoomRatio(newRatio)
+                if (newRatio >= 1.8f) {
+                    if (binding.zoomToggleGroup.checkedButtonId != R.id.btnZoom2x) {
+                        binding.zoomToggleGroup.check(R.id.btnZoom2x)
+                    }
+                } else {
+                    if (binding.zoomToggleGroup.checkedButtonId != R.id.btnZoom1x) {
+                        binding.zoomToggleGroup.check(R.id.btnZoom1x)
+                    }
+                }
+                return true
+            }
+        })
+
+        binding.viewFinder.setOnTouchListener { view, event ->
+            scaleDetector.onTouchEvent(event)
+            if (event.action == MotionEvent.ACTION_UP && !scaleDetector.isInProgress) {
                 val factory = binding.viewFinder.meteringPointFactory
                 val point = factory.createPoint(event.x, event.y)
                 val action = FocusMeteringAction.Builder(
@@ -238,6 +273,7 @@ class ScanActivity : AppCompatActivity() {
                     FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
                 ).setAutoCancelDuration(3, java.util.concurrent.TimeUnit.SECONDS).build()
                 camera.cameraControl.startFocusAndMetering(action)
+                view.performClick()
             }
             true
         }
@@ -245,6 +281,7 @@ class ScanActivity : AppCompatActivity() {
 
     private fun captureImage() {
         val imageCapture = imageCapture ?: return
+        triggerHapticFeedback()
 
         val fileName = "card_${if (isScanningBack) "back" else "front"}_${System.currentTimeMillis()}.jpg"
         val file = File(filesDir, fileName)
@@ -255,6 +292,7 @@ class ScanActivity : AppCompatActivity() {
             ContextCompat.getMainExecutor(this),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    triggerHapticFeedback()
                     capturedCount++
                     updateBatchStatusUI()
                     
@@ -269,6 +307,30 @@ class ScanActivity : AppCompatActivity() {
                 }
             }
         )
+    }
+
+    private fun triggerHapticFeedback() {
+        try {
+            binding.btnCapture.isHapticFeedbackEnabled = true
+            binding.btnCapture.performHapticFeedback(
+                android.view.HapticFeedbackConstants.KEYBOARD_TAP,
+                android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING or android.view.HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+            )
+
+            val vibrator = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                val vibratorManager = getSystemService(VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager
+                vibratorManager?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(VIBRATOR_SERVICE) as? android.os.Vibrator
+            }
+
+            if (vibrator != null && vibrator.hasVibrator()) {
+                vibrator.vibrate(android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_CLICK))
+            }
+        } catch (_: Exception) {
+            // Ignore if vibration fails
+        }
     }
 
     private fun runOcrFromUri(uri: Uri) {
@@ -298,6 +360,7 @@ class ScanActivity : AppCompatActivity() {
 
     private suspend fun processCapturedImageInBackground(imagePath: String) {
         try {
+            ocrHelper.cropCardImage(imagePath)
             val text = ocrHelper.recognizeFile(this@ScanActivity, imagePath)
             if (text.isNotBlank()) {
                 val currentFrontText = if (!isScanningBack) text else frontText
@@ -357,12 +420,19 @@ class ScanActivity : AppCompatActivity() {
     private fun finishScanAndReview() {
         setBusy(true)
         lifecycleScope.launch {
-            val activeJobs = pendingParseJobs.filter { it.isActive }
-            if (activeJobs.isNotEmpty()) {
-                binding.textBatchStatus.text = getString(R.string.parsing_remaining, activeJobs.size)
-                activeJobs.joinAll()
+            try {
+                ocrQueue.close()
+                val job = queueProcessorJob
+                if (job != null && job.isActive) {
+                    binding.textBatchStatus.visibility = View.VISIBLE
+                    binding.textBatchStatus.text = getString(R.string.parsing_remaining, (capturedCount - batchResults.size).coerceAtLeast(1))
+                    job.join()
+                }
+            } catch (e: Exception) {
+                if (BuildConfig.DEBUG) Log.e(TAG, "Error waiting for OCR queue: ${e.message}", e)
+            } finally {
+                setBusy(false)
             }
-            setBusy(false)
 
             if (batchResults.isEmpty()) {
                 Toast.makeText(this@ScanActivity, getString(R.string.no_cards_to_review), Toast.LENGTH_SHORT).show()

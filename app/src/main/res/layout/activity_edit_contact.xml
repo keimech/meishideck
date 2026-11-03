@@ -30,6 +30,38 @@
             android:orientation="vertical"
             android:padding="16dp">
 
+            <LinearLayout android:id="@+id/cardFrontContainer"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:layout_marginBottom="12dp"
+                android:visibility="gone">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/front_image"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:textStyle="bold" android:padding="4dp"/>
+                <ImageView android:id="@+id/imageFront"
+                    android:layout_width="match_parent" android:layout_height="200dp"
+                    android:scaleType="centerCrop"
+                    android:clickable="true" android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:contentDescription="@string/front_image_tap"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/cardBackContainer"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:layout_marginBottom="12dp"
+                android:visibility="gone">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/back_image"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:textStyle="bold" android:padding="4dp"/>
+                <ImageView android:id="@+id/imageBack"
+                    android:layout_width="match_parent" android:layout_height="200dp"
+                    android:scaleType="centerCrop"
+                    android:clickable="true" android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:contentDescription="@string/back_image_tap"/>
+            </LinearLayout>
+
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

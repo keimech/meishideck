@@ -12,6 +12,8 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.businesscard.scanner.R
 import com.businesscard.scanner.data.BusinessCard
 import com.businesscard.scanner.databinding.ActivityEditContactBinding
@@ -19,6 +21,7 @@ import com.businesscard.scanner.ocr.OcrHelper
 import com.businesscard.scanner.ocr.TextParser
 import com.businesscard.scanner.ocr.GeminiContactParser
 import kotlinx.coroutines.launch
+import java.io.File
 
 class EditContactActivity : AppCompatActivity() {
 
@@ -69,6 +72,30 @@ class EditContactActivity : AppCompatActivity() {
             binding.editAddress.setText(card.address)
             binding.editNotes.setText(card.notes)
             setupTagChips(card)
+
+            val imagePaths = ArrayList<String>()
+            if (card.frontImagePath.isNotBlank()) imagePaths.add(card.frontImagePath)
+            if (card.backImagePath.isNotBlank()) imagePaths.add(card.backImagePath)
+
+            if (card.frontImagePath.isNotBlank()) {
+                Glide.with(this@EditContactActivity).load(File(card.frontImagePath))
+                    .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+                    .into(binding.imageFront)
+                binding.cardFrontContainer.visibility = View.VISIBLE
+                binding.imageFront.setOnClickListener { openImageViewer(imagePaths, 0) }
+            } else {
+                binding.cardFrontContainer.visibility = View.GONE
+            }
+            if (card.backImagePath.isNotBlank()) {
+                Glide.with(this@EditContactActivity).load(File(card.backImagePath))
+                    .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+                    .into(binding.imageBack)
+                binding.cardBackContainer.visibility = View.VISIBLE
+                val backIndex = if (card.frontImagePath.isNotBlank()) 1 else 0
+                binding.imageBack.setOnClickListener { openImageViewer(imagePaths, backIndex) }
+            } else {
+                binding.cardBackContainer.visibility = View.GONE
+            }
 
             if (intent.getBooleanExtra(EXTRA_AUTO_RESCAN, false)) {
                 binding.btnRescan.performClick()
@@ -179,6 +206,14 @@ class EditContactActivity : AppCompatActivity() {
         super.onDestroy()
         ocrHelper.close()
         geminiParser.close()
+    }
+
+    private fun openImageViewer(paths: ArrayList<String>, startIndex: Int) {
+        val intent = Intent(this, ImageViewerActivity::class.java).apply {
+            putStringArrayListExtra(ImageViewerActivity.EXTRA_PATHS, paths)
+            putExtra(ImageViewerActivity.EXTRA_START_INDEX, startIndex)
+        }
+        startActivity(intent)
     }
 
     private fun startSpeechRecognition() {
