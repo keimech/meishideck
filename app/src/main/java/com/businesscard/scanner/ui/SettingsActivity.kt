@@ -12,6 +12,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.lifecycleScope
 import com.businesscard.scanner.BuildConfig
 import com.businesscard.scanner.R
@@ -96,6 +97,39 @@ class SettingsActivity : AppCompatActivity() {
             if (targetMode != savedMode) {
                 prefs.edit().putInt("night_mode", targetMode).apply()
                 AppCompatDelegate.setDefaultNightMode(targetMode)
+            }
+        }
+
+        // アプリ内表示言語の切替（システム / 日本語 / English）
+        val currentLocales = AppCompatDelegate.getApplicationLocales()
+        val currentTag = if (currentLocales.isEmpty) "" else currentLocales.toLanguageTags()
+        val langCheckedId = when {
+            currentTag.startsWith("ja") -> R.id.btnLangJa
+            currentTag.startsWith("en") -> R.id.btnLangEn
+            else -> R.id.btnLangSystem
+        }
+        binding.toggleLanguage.check(langCheckedId)
+
+        binding.toggleLanguage.addOnButtonCheckedListener { _, buttonId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val targetTag = when (buttonId) {
+                R.id.btnLangJa -> "ja"
+                R.id.btnLangEn -> "en"
+                else -> ""
+            }
+            val nowLocales = AppCompatDelegate.getApplicationLocales()
+            val nowTag = if (nowLocales.isEmpty) "" else nowLocales.toLanguageTags()
+            val same = when (targetTag) {
+                "" -> nowTag.isEmpty()
+                else -> nowTag.startsWith(targetTag)
+            }
+            if (!same) {
+                val locales = if (targetTag.isEmpty()) {
+                    LocaleListCompat.getEmptyLocaleList()
+                } else {
+                    LocaleListCompat.forLanguageTags(targetTag)
+                }
+                AppCompatDelegate.setApplicationLocales(locales)
             }
         }
     }
@@ -249,7 +283,7 @@ class SettingsActivity : AppCompatActivity() {
                 progressDialog.dismiss()
                 Toast.makeText(
                     this@SettingsActivity,
-                    "Re-parse failed: ${e.message}",
+                    getString(R.string.reparse_failed, e.message ?: ""),
                     Toast.LENGTH_LONG
                 ).show()
             } finally {
@@ -300,7 +334,7 @@ class SettingsActivity : AppCompatActivity() {
                 context = this@SettingsActivity,
                 file = file,
                 mimeType = "text/csv",
-                subject = "Business Card Contacts",
+                subject = getString(R.string.export_csv_subject),
                 chooserTitle = getString(R.string.export_via_chooser)
             )
         }
@@ -332,7 +366,7 @@ class SettingsActivity : AppCompatActivity() {
                 context = this@SettingsActivity,
                 file = result.file,
                 mimeType = "application/zip",
-                subject = "Business Card Backup ${result.dateStamp}",
+                subject = getString(R.string.backup_subject_format, result.dateStamp),
                 chooserTitle = getString(R.string.backup_via_chooser)
             )
         }
@@ -412,8 +446,11 @@ class SettingsActivity : AppCompatActivity() {
     // -------------------------------------------------------------------------
 
     private fun setupAboutSection() {
-        binding.textVersion.text =
-            "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})"
+        binding.textVersion.text = getString(
+            R.string.version_format,
+            BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_CODE
+        )
         binding.rowAbout.setOnClickListener {
             showAbout()
         }
@@ -421,21 +458,14 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun showAbout() {
         AlertDialog.Builder(this)
-            .setTitle("Gemini Contact Card Scanner")
+            .setTitle(R.string.app_name)
             .setMessage(
-                "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})\n" +
-                    "Built: ${BuildConfig.BUILD_DATE}\n\n" +
-                    "Scan, store, and search business cards entirely on-device — no account, no cloud, no data leaves your phone.\n\n" +
-                    "Open source (LGPL v3)\n" +
-                    "github.com/keimech/gemini-contactcard-scanner\n\n" +
-                    "Libraries\n" +
-                    "• CameraX — Apache 2.0\n" +
-                    "• ML Kit Text Recognition — Google\n" +
-                    "• ML Kit GenAI Prompt API (Gemini Nano) — Google\n" +
-                    "• Room Database — Apache 2.0\n" +
-                    "• Glide — Apache 2.0\n" +
-                    "• ZXing — Apache 2.0\n" +
-                    "• Material Components — Apache 2.0"
+                getString(
+                    R.string.about_message,
+                    BuildConfig.VERSION_NAME,
+                    BuildConfig.VERSION_CODE,
+                    BuildConfig.BUILD_DATE
+                )
             )
             .setPositiveButton(android.R.string.ok, null)
             .setNeutralButton(R.string.about_view_source) { _, _ ->

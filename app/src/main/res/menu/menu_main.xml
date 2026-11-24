@@ -1,33 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-
     <item
         android:id="@+id/action_my_card"
-        android:title="@string/action_my_card"
         android:icon="@drawable/ic_card_id"
+        android:title="@string/action_my_card"
         app:iconTint="?attr/colorOnSurface"
         app:showAsAction="always" />
-
     <item
         android:id="@+id/action_sort"
-        android:title="Sort"
         android:icon="@drawable/ic_sort"
+        android:title="@string/action_sort"
         app:iconTint="?attr/colorOnSurface"
         app:showAsAction="always">
         <menu>
-            <item android:id="@+id/sort_name"    android:title="Name (A→Z)"    android:checkable="true" />
-            <item android:id="@+id/sort_company" android:title="Company (A→Z)" android:checkable="true" />
-            <item android:id="@+id/sort_newest"  android:title="Date — Newest" android:checkable="true" />
-            <item android:id="@+id/sort_oldest"  android:title="Date — Oldest" android:checkable="true" />
+            <item
+                android:id="@+id/sort_name"
+                android:checkable="true"
+                android:title="@string/sort_name" />
+            <item
+                android:id="@+id/sort_company"
+                android:checkable="true"
+                android:title="@string/sort_company" />
+            <item
+                android:id="@+id/sort_newest"
+                android:checkable="true"
+                android:title="@string/sort_newest" />
+            <item
+                android:id="@+id/sort_oldest"
+                android:checkable="true"
+                android:title="@string/sort_oldest" />
         </menu>
     </item>
-
     <item
         android:id="@+id/action_settings"
-        android:title="@string/action_settings"
         android:icon="@drawable/ic_settings"
+        android:title="@string/action_settings"
         app:iconTint="?attr/colorOnSurface"
         app:showAsAction="always" />
-
 </menu>

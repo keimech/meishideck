@@ -8,8 +8,8 @@
     <string name="scan_back_title">Scan Back</string>
     <string name="scan_front_instruction">Position the FRONT of the business card in the frame</string>
     <string name="scan_back_instruction">Now position the BACK of the business card</string>
-    <string name="front_scanned">Front scanned! Tap "Scan Back" or "Save Contact".</string>
-    <string name="back_scanned">Back scanned! Tap "Save Contact" to save.</string>
+    <string name="front_scanned">Front scanned! Tap \"Scan Back\" or \"Save Contact\".</string>
+    <string name="back_scanned">Back scanned! Tap \"Save Contact\" to save.</string>
     <string name="ocr_no_text">No text detected — try better lighting or a clearer image.</string>
     <string name="flip_card">Flip the card over and capture the back</string>
     <string name="capture">Capture</string>
@@ -33,7 +33,7 @@
     <string name="cancel">Cancel</string>
     <string name="widget_description">Shows your contact count with quick scan and view buttons</string>
     <string name="hint_name">Name</string>
-    <string name="hint_phonetic_name">Furigana / Reading (ふりがな)</string>
+    <string name="hint_phonetic_name">Furigana / Reading</string>
     <string name="hint_company">Company</string>
     <string name="hint_job_title">Job Title</string>
     <string name="hint_phone">Phone (Landline)</string>
@@ -87,6 +87,19 @@
     <string name="next_card_ready">Next card ready!</string>
     <string name="finish_batch_scan">Review Batch</string>
 
+    <!-- Menus -->
+    <string name="action_sort">Sort</string>
+    <string name="sort_name">Name (A→Z)</string>
+    <string name="sort_company">Company (A→Z)</string>
+    <string name="sort_newest">Date — Newest</string>
+    <string name="sort_oldest">Date — Oldest</string>
+    <string name="action_save_to_contacts">Save to Contacts</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_share_vcard">Share vCard</string>
+    <string name="action_show_qr">Show QR Code</string>
+    <string name="action_export_csv">Export CSV</string>
+
     <!-- Image viewer -->
     <string name="image_front_label">Front</string>
     <string name="image_back_label">Back</string>
@@ -139,6 +152,12 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
 
+    <!-- Language setting -->
+    <string name="action_language">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_ja">日本語</string>
+    <string name="language_en">English</string>
+
     <!-- NFC (My Card) -->
     <string name="btn_nfc_share">Write to NFC Tag</string>
     <string name="btn_save_to_contacts">Save to Phone Contacts</string>
@@ -146,6 +165,9 @@
     <string name="nfc_hold_to_tag">Hold your phone to an NFC tag to write your card…</string>
     <string name="nfc_write_success">Card written to NFC tag</string>
     <string name="nfc_write_failed">NFC write failed: %s</string>
+    <string name="nfc_error_read_only">Tag is read-only</string>
+    <string name="nfc_error_too_small">Tag capacity is too small</string>
+    <string name="nfc_error_not_ndef">Tag is not NDEF-compatible</string>
 
     <!-- Event mode (ScanActivity) -->
     <string name="action_event_mode">Set Event Tag</string>
@@ -162,6 +184,7 @@
     <string name="reminder_title">Follow-up Reminder</string>
     <string name="reminder_text">Time to follow up with %s</string>
     <string name="notification_permission_needed">Enable notifications in Settings to use reminders</string>
+    <string name="notification_channel_reminders">Follow-up Reminders</string>
 
     <!-- Speech-to-text notes -->
     <string name="btn_dictate_notes">Dictate Note</string>
@@ -206,8 +229,10 @@
     <string name="contacts_merged">Contacts merged</string>
     <string name="merge_field_empty">(empty)</string>
 
-    <!-- About dialog -->
+    <!-- About & Batch Scan -->
     <string name="about_view_source">View Source</string>
+    <string name="version_format">Version %1$s (build %2$d)</string>
+    <string name="about_message">Version %1$s (build %2$d)\nBuilt: %3$s\n\nScan, store, and search business cards entirely on-device — no account, no cloud, no data leaves your phone.\n\nOpen source (LGPL v3)\ngithub.com/keimech/gemini-contactcard-scanner\n\nLibraries\n• CameraX — Apache 2.0\n• ML Kit Text Recognition — Google\n• ML Kit GenAI Prompt API (Gemini Nano) — Google\n• Room Database — Apache 2.0\n• Glide — Apache 2.0\n• ZXing — Apache 2.0\n• Material Components — Apache 2.0</string>
     <string name="review_batch">Review Batch</string>
     <string name="action_batch_mode">Continuous Batch Scan</string>
     <string name="btn_system_camera">System Camera</string>
@@ -220,17 +245,17 @@
     <string name="extracted_address_label">Address: %s</string>
     <string name="batch_status">Background processing: %1$d | Saved: %2$d</string>
     <string name="batch_mode_active">Continuous Scan Mode ON</string>
-    <string name="batch_status_format">連続撮影: %1$d件 | 解析完了: %2$d件</string>
-    <string name="parsing_remaining">解析中&#8230; 残り %1$d件</string>
-    <string name="review_title">スキャン結果の確認</string>
-    <string name="review_card_progress">%1$d / %2$d 件目</string>
-    <string name="btn_save_and_next">登録して次へ</string>
-    <string name="btn_skip_card">スキップ</string>
-    <string name="btn_prev_card">＜ 前へ</string>
-    <string name="btn_next_card">次へ ＞</string>
-    <string name="btn_save_all_remaining">残りをすべて登録</string>
-    <string name="review_completed_toast">%1$d 件の連絡先を保存しました</string>
-    <string name="no_cards_to_review">スキャンされた名刺がありません</string>
+    <string name="batch_status_format">Captured: %1$d | Parsed: %2$d</string>
+    <string name="parsing_remaining">Parsing… %1$d remaining</string>
+    <string name="review_title">Review Scanned Cards</string>
+    <string name="review_card_progress">Card %1$d of %2$d</string>
+    <string name="btn_save_and_next">Save &amp; Next</string>
+    <string name="btn_skip_card">Skip</string>
+    <string name="btn_prev_card">&lt; Prev</string>
+    <string name="btn_next_card">Next &gt;</string>
+    <string name="btn_save_all_remaining">Save All Remaining</string>
+    <string name="review_completed_toast">Saved %1$d contact(s)</string>
+    <string name="no_cards_to_review">No scanned cards to review</string>
 
     <!-- Batch Re-parse / Audit -->
     <string name="action_batch_reparse">Auto-Audit &amp; Re-parse Cards</string>
@@ -241,11 +266,25 @@
     <string name="reparse_progress">Re-parsing cards… %1$d / %2$d</string>
     <string name="reparse_completed">Batch re-parse completed: %d cards updated!</string>
     <string name="reparse_no_eligible">No eligible cards found to re-parse</string>
+    <string name="reparse_failed">Re-parse failed: %s</string>
+
+    <!-- Backup / Import Errors & Subjects -->
+    <string name="backup_error_open">Could not open backup file</string>
+    <string name="backup_error_images_limit">Backup images exceed 2 GB limit</string>
+    <string name="backup_error_json_limit">backup.json exceeds 50 MB limit</string>
+    <string name="backup_error_json_missing">backup.json not found in archive</string>
+    <string name="backup_error_read_10mb">Could not read file or backup exceeds 10 MB limit</string>
+    <string name="backup_error_newer_version">Backup was created by a newer version of the app (v%d). Please update the app to restore this backup.</string>
+    <string name="backup_error_read_5mb">Could not read file or file exceeds 5 MB limit</string>
+    <string name="backup_error_empty_file">File is empty</string>
+    <string name="backup_subject_format">Business Card Backup %s</string>
+    <string name="export_csv_subject">Business Card Contacts</string>
+    <string name="export_csv_selected_subject">Business Card Contacts (%d)</string>
 
     <!-- Camera DoF & Zoom -->
     <string name="zoom_1x">1.0x</string>
     <string name="zoom_2x">2.0x</string>
-    <string name="camera_dof_tip">ヒント: 端の文字がぼけるときは少し離して 2.0x ズームをご利用ください</string>
+    <string name="camera_dof_tip">Tip: Step back slightly and use 2.0x zoom if edges look blurry</string>
 
     <!-- UI Refresh & Settings -->
     <string name="action_settings">Settings</string>

@@ -45,7 +45,7 @@ class App : Application() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 ReminderReceiver.CHANNEL_ID,
-                ReminderReceiver.CHANNEL_NAME,
+                getString(R.string.notification_channel_reminders),
                 NotificationManager.IMPORTANCE_DEFAULT
             )
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)

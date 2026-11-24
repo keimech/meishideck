@@ -81,23 +81,23 @@ class MergeDuplicatesActivity : AppCompatActivity() {
     }
 
     private fun showMergeDialog(a: BusinessCard, b: BusinessCard) {
-        data class FieldDef(val label: String, val fromA: String, val fromB: String)
+        data class FieldDef(val key: String, val label: String, val fromA: String, val fromB: String)
 
         val allFields = listOf(
-            FieldDef("Name",     a.personName,  b.personName),
-            FieldDef("Company",  a.companyName, b.companyName),
-            FieldDef("Title",    a.jobTitle,    b.jobTitle),
-            FieldDef("Phone",    a.phone,       b.phone),
-            FieldDef("Mobile",   a.mobile,      b.mobile),
-            FieldDef("Email",    a.email,       b.email),
-            FieldDef("Website",  a.website,     b.website),
-            FieldDef("Address",  a.address,     b.address),
-            FieldDef("Notes",    a.notes,       b.notes),
-            FieldDef("Tags",     a.tags,        b.tags)
+            FieldDef("Name",    getString(R.string.hint_name),      a.personName,  b.personName),
+            FieldDef("Company", getString(R.string.hint_company),   a.companyName, b.companyName),
+            FieldDef("Title",   getString(R.string.hint_job_title), a.jobTitle,    b.jobTitle),
+            FieldDef("Phone",   getString(R.string.hint_phone),     a.phone,       b.phone),
+            FieldDef("Mobile",  getString(R.string.hint_mobile),    a.mobile,      b.mobile),
+            FieldDef("Email",   getString(R.string.hint_email),     a.email,       b.email),
+            FieldDef("Website", getString(R.string.hint_website),   a.website,     b.website),
+            FieldDef("Address", getString(R.string.hint_address),   a.address,     b.address),
+            FieldDef("Notes",   getString(R.string.hint_notes),     a.notes,       b.notes),
+            FieldDef("Tags",    getString(R.string.label_tags),     a.tags,        b.tags)
         ).filter { it.fromA.isNotBlank() || it.fromB.isNotBlank() }
 
         val choiceMap = mutableMapOf<String, Int>().apply {
-            allFields.forEach { put(it.label, 0) }
+            allFields.forEach { put(it.key, 0) }
         }
 
         val inflater = LayoutInflater.from(this)
@@ -119,7 +119,7 @@ class MergeDuplicatesActivity : AppCompatActivity() {
                 field.fromB.ifBlank { getString(R.string.merge_field_empty) }.take(60)
             radioGroup.check(R.id.radioA)
             radioGroup.setOnCheckedChangeListener { _, checkedId ->
-                choiceMap[field.label] = if (checkedId == R.id.radioA) 0 else 1
+                choiceMap[field.key] = if (checkedId == R.id.radioA) 0 else 1
             }
             container.addView(fieldView)
         }

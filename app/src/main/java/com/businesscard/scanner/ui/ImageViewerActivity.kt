@@ -59,6 +59,14 @@ class ImageViewerActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_PATHS = "extra_paths"
         const val EXTRA_START_INDEX = "extra_start_index"
+
+        fun start(context: android.content.Context, paths: ArrayList<String>, startIndex: Int = 0) {
+            context.startActivity(
+                android.content.Intent(context, ImageViewerActivity::class.java)
+                    .putStringArrayListExtra(EXTRA_PATHS, paths)
+                    .putExtra(EXTRA_START_INDEX, startIndex)
+            )
+        }
     }
 }
 

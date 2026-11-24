@@ -54,7 +54,7 @@ app/src/main/java/com/businesscard/scanner/
 │   ├── MainActivity.kt         # Main contacts list, persistent search, tag filter, card thumbnails
 │   ├── ScanActivity.kt         # Fullscreen CameraX scan, card guide overlay, OCR & Gemini Nano extraction
 │   ├── CardGuideOverlayView.kt # Business-card aspect ratio (91:55) viewfinder guide overlay
-│   ├── SettingsActivity.kt     # Unified settings (theme, Gemini Nano status/prepare, batch re-parse, backup/import/export)
+│   ├── SettingsActivity.kt     # Unified settings (theme, in-app language, Gemini Nano status/prepare, batch re-parse, backup/import/export)
 │   ├── ReviewContactsActivity.kt # Step-by-step review & edit screen for batch scan verification
 │   ├── ReviewAdapter.kt        # ViewPager2 adapter for card review and inline field editing
 │   ├── ReviewViewModel.kt      # ViewModel for batch review persistence operations
@@ -69,7 +69,10 @@ app/src/main/java/com/businesscard/scanner/
 │   └── ImageViewerActivity.kt  # Fullscreen card photo viewer
 └── util/                       # Helpers
     ├── BackupManager.kt        # ZIP v3 backup/restore, vCard/CSV import & CSV export utilities
+    ├── ContactIntentUtils.kt   # Phone contacts insert intent, vCard share & safe activity launch
     ├── CsvUtils.kt             # CSV import / export utilities
+    ├── QrCodeUtils.kt          # Offline ZXing QR code bitmap generation
+    ├── TagUtils.kt             # Comma-separated tag parsing, normalization, add/remove/merge
     └── VCardUtils.kt           # vCard export utilities
 ```
 

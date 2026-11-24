@@ -390,11 +390,7 @@ class ScanActivity : AppCompatActivity() {
     private fun triggerHapticFeedback() {
         try {
             binding.btnCapture.isHapticFeedbackEnabled = true
-            binding.btnCapture.performHapticFeedback(
-                android.view.HapticFeedbackConstants.KEYBOARD_TAP,
-                android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING or
-                    android.view.HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
-            )
+            binding.btnCapture.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
 
             val vibrator = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 val vibratorManager = getSystemService(VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager
@@ -436,7 +432,11 @@ class ScanActivity : AppCompatActivity() {
                 }
                 updateBatchStatusUI()
             } catch (e: Exception) {
-                Toast.makeText(this@ScanActivity, "Could not read image: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this@ScanActivity,
+                    getString(R.string.image_load_error, e.message ?: ""),
+                    Toast.LENGTH_LONG
+                ).show()
             } finally {
                 setBusy(false)
             }

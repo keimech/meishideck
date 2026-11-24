@@ -180,8 +180,10 @@ class EditContactActivity : AppCompatActivity() {
                 .setPositiveButton(R.string.add) { _, _ ->
                     val newTag = input.text.toString().trim()
                     if (newTag.isNotBlank()) {
-                        val current = binding.editTags.text.toString()
-                        val updated = if (current.isBlank()) newTag else "$current,$newTag"
+                        val updated = com.businesscard.scanner.util.TagUtils.add(
+                            binding.editTags.text.toString(),
+                            newTag
+                        )
                         binding.editTags.setText(updated)
                         renderTagChips(updated)
                     }
@@ -195,14 +197,15 @@ class EditContactActivity : AppCompatActivity() {
         val addChip = binding.chipAddTag
         binding.chipGroupTags.removeAllViews()
         binding.chipGroupTags.addView(addChip)
-        tagsStr.split(",").map { it.trim() }.filter { it.isNotBlank() }.forEach { tag ->
+        com.businesscard.scanner.util.TagUtils.parse(tagsStr).forEach { tag ->
             val chip = com.google.android.material.chip.Chip(this).apply {
                 text = tag
                 isCloseIconVisible = true
                 setOnCloseIconClickListener {
-                    val tags = binding.editTags.text.toString()
-                        .split(",").map { it.trim() }.filter { it.isNotBlank() && it != tag }
-                    val updated = tags.joinToString(",")
+                    val updated = com.businesscard.scanner.util.TagUtils.remove(
+                        binding.editTags.text.toString(),
+                        tag
+                    )
                     binding.editTags.setText(updated)
                     renderTagChips(updated)
                 }
@@ -218,11 +221,7 @@ class EditContactActivity : AppCompatActivity() {
     }
 
     private fun openImageViewer(paths: ArrayList<String>, startIndex: Int) {
-        val intent = Intent(this, ImageViewerActivity::class.java).apply {
-            putStringArrayListExtra(ImageViewerActivity.EXTRA_PATHS, paths)
-            putExtra(ImageViewerActivity.EXTRA_START_INDEX, startIndex)
-        }
-        startActivity(intent)
+        ImageViewerActivity.start(this, paths, startIndex)
     }
 
     private fun startSpeechRecognition() {

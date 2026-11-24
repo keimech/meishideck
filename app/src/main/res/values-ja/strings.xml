@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">名刺スキャナー</string>
+    <string name="scan_card">名刺をスキャン</string>
+    <string name="no_cards">登録された名刺がありません。\n下のボタンから最初の名刺をスキャンしましょう。</string>
+    <string name="search_hint">名前・会社名で検索…</string>
+    <string name="scan_front_title">表面をスキャン</string>
+    <string name="scan_back_title">裏面をスキャン</string>
+    <string name="scan_front_instruction">名刺の「表面」を枠内に合わせてください</string>
+    <string name="scan_back_instruction">名刺の「裏面」を枠内に合わせてください</string>
+    <string name="front_scanned">表面を読み取りました。「裏面をスキャン」または「保存」をタップしてください。</string>
+    <string name="back_scanned">裏面を読み取りました。「保存」をタップして登録してください。</string>
+    <string name="ocr_no_text">文字を検出できませんでした。明るい場所でピントを合わせて再試行してください。</string>
+    <string name="flip_card">名刺を裏返して裏面を撮影してください</string>
+    <string name="capture">撮影</string>
+    <string name="from_gallery">ギャラリー</string>
+    <string name="photoscan_tip">ヒント: 反射が強い場合は Google フォトスキャンも利用できます</string>
+    <string name="open_photoscan">フォトスキャンを開く</string>
+    <string name="scan_back">裏面をスキャン</string>
+    <string name="save_contact">保存</string>
+    <string name="contact_saved">連絡先を保存しました</string>
+    <string name="camera_permission_denied">名刺をスキャンするにはカメラ権限が必要です</string>
+    <string name="front_image">名刺（表面）</string>
+    <string name="back_image">名刺（裏面）</string>
+    <string name="front_image_tap">名刺の表面 — タップで全画面表示</string>
+    <string name="back_image_tap">名刺の裏面 — タップで全画面表示</string>
+    <string name="raw_ocr_text">OCR 認識テキスト</string>
+    <string name="parser_debug_show">▶ 解析デバッグを表示</string>
+    <string name="parser_debug_hide">▼ 解析デバッグを隠す</string>
+    <string name="delete_contact">連絡先を削除</string>
+    <string name="delete_confirm">この連絡先を削除してもよろしいですか？</string>
+    <string name="delete">削除</string>
+    <string name="cancel">キャンセル</string>
+    <string name="widget_description">登録件数とクイックスキャン・一覧表示ボタンを表示します</string>
+    <string name="hint_name">氏名</string>
+    <string name="hint_phonetic_name">ふりがな</string>
+    <string name="hint_company">会社名</string>
+    <string name="hint_job_title">部署・役職</string>
+    <string name="hint_phone">電話番号（固定・代表）</string>
+    <string name="hint_mobile">携帯電話</string>
+    <string name="hint_email">メールアドレス</string>
+    <string name="hint_website">Web サイト</string>
+    <string name="hint_address">住所</string>
+    <string name="hint_notes">メモ</string>
+    <string name="label_tags">タグ</string>
+    <string name="chip_add_tag">タグを追加</string>
+    <string name="btn_rescan">保存画像から再解析</string>
+    <string name="btn_save_changes">変更を保存</string>
+    <string name="no_duplicates_found">重複する連絡先は見つかりませんでした</string>
+    <string name="btn_review_merge">確認して統合</string>
+    <string name="widget_btn_scan_desc">新しい名刺をスキャン</string>
+    <string name="widget_btn_open_label">一覧を見る</string>
+    <string name="widget_btn_open_desc">すべての連絡先を表示</string>
+    <string name="widget_count_default">0件の連絡先</string>
+    <string name="card_image_desc">名刺画像</string>
+    <string name="contact_details">連絡先の詳細</string>
+    <string name="edit_contact">連絡先を編集</string>
+    <string name="find_duplicates">重複名刺の検出・統合</string>
+    <string name="merge_contacts">連絡先を統合</string>
+    <string name="undo">元に戻す</string>
+    <string name="close">閉じる</string>
+    <string name="share">共有</string>
+    <string name="fallback_unknown_name">名称未設定</string>
+    <string name="fallback_no_company">会社名なし</string>
+    <string name="label_interactions">やり取り履歴</string>
+    <string name="btn_add_interaction">+ 追加</string>
+    <string name="no_interactions">まだやり取り履歴がありません。</string>
+    <string name="log_interaction_title">やり取りを記録</string>
+    <string name="action_linkedin">LinkedIn で検索</string>
+    <string name="action_my_card">自分のデジタル名刺</string>
+    <string name="action_import_vcard">vCard (.vcf) をインポート</string>
+    <string name="action_import_csv">CSV をインポート</string>
+    <string name="import_csv_success">CSV から %d件の連絡先をインポートしました</string>
+    <string name="import_csv_none">CSV に新しい連絡先は見つかりませんでした</string>
+    <string name="import_csv_failed">CSV インポートに失敗しました: %s</string>
+    <string name="import_csv_no_columns">CSV に認識できる列ヘッダーがありません</string>
+    <string name="my_card_title">自分のデジタル名刺</string>
+    <string name="my_card_saved">マイ名刺を保存しました</string>
+    <string name="my_card_show_qr">QR コードを表示</string>
+    <string name="my_card_name_required">先に氏名を入力してください</string>
+    <string name="my_card_qr_desc">自分のデジタル名刺の QR コード</string>
+    <string name="my_card_share_chooser">マイ名刺を共有…</string>
+    <string name="qr_generate_failed">QR コードを生成できませんでした</string>
+    <string name="import_vcard_failed">インポートに失敗しました: %s</string>
+    <string name="import_vcard_success">vCard から %d件の連絡先をインポートしました</string>
+    <string name="import_vcard_none">ファイルに新しい連絡先は見つかりませんでした</string>
+    <string name="next_card_ready">次の名刺を撮影できます</string>
+    <string name="finish_batch_scan">確認へ進む</string>
+
+    <!-- メニュー -->
+    <string name="action_sort">並び替え</string>
+    <string name="sort_name">氏名順</string>
+    <string name="sort_company">会社名順</string>
+    <string name="sort_newest">登録日（新しい順）</string>
+    <string name="sort_oldest">登録日（古い順）</string>
+    <string name="action_save_to_contacts">端末の連絡先に保存</string>
+    <string name="action_edit">編集</string>
+    <string name="action_delete">削除</string>
+    <string name="action_share_vcard">vCard を共有</string>
+    <string name="action_show_qr">QR コードを表示</string>
+    <string name="action_export_csv">CSV をエクスポート</string>
+
+    <!-- 画像ビューア -->
+    <string name="image_front_label">表面</string>
+    <string name="image_back_label">裏面</string>
+
+    <!-- アプリ未検出エラー -->
+    <string name="no_app_for_action">この操作に対応したアプリが見つかりません</string>
+    <string name="no_app_for_share">共有に利用できるアプリが見つかりません</string>
+
+    <!-- スキャン画面エラー・ダイアログ -->
+    <string name="capture_failed">撮影に失敗しました: %s</string>
+    <string name="image_load_error">画像を読み込めませんでした: %s</string>
+    <string name="possible_duplicate_title">重複の可能性</string>
+    <string name="possible_duplicate_message">「%1$s」はすでに登録されている可能性があります。そのまま保存しますか？</string>
+    <string name="save_anyway">そのまま保存</string>
+    <string name="share_contact_via">連絡先を共有…</string>
+
+    <!-- 詳細画面 -->
+    <string name="no_name_to_search">検索できる氏名または会社名がありません</string>
+    <string name="interaction_note_hint">メモ（任意）…</string>
+    <string name="action_rescan">画像から再解析</string>
+    <string name="rescan_dialog_title">画像から再解析</string>
+    <string name="rescan_dialog_message">保存済みの表裏画像から連絡先情報を再解析して更新しますか？メモと手動タグは保持されます。</string>
+
+    <!-- 編集画面 -->
+    <string name="add_tag_title">タグを追加</string>
+    <string name="add">追加</string>
+    <string name="tag_name_hint">タグ名</string>
+    <string name="rescan_success">再解析しました — 内容を確認して保存してください</string>
+    <string name="rescan_no_images">画像を読み込めませんでした（削除済みの可能性があります）</string>
+    <string name="saved">保存しました</string>
+
+    <!-- メイン画面 -->
+    <string name="n_selected">%d件を選択中</string>
+    <string name="contact_deleted">%s を削除しました</string>
+    <string name="no_contacts_to_export">エクスポートする連絡先がありません</string>
+    <string name="no_contacts_to_backup">バックアップする連絡先がありません</string>
+    <string name="export_via_chooser">連絡先をエクスポート…</string>
+    <string name="backup_via_chooser">バックアップを保存…</string>
+    <string name="restored_contacts">%d件の連絡先を復元しました</string>
+    <string name="restore_failed">復元に失敗しました: %s</string>
+    <string name="backup_failed">バックアップに失敗しました: %s</string>
+    <string name="nothing_selected">項目が選択されていません</string>
+    <string name="batch_delete_title">%d件の連絡先を削除しますか？</string>
+    <string name="batch_delete_message">この操作は元に戻せません。</string>
+
+    <string name="badge_duplicate">重複候補</string>
+    <string name="badge_rescan">要再確認</string>
+    <string name="action_theme">テーマ</string>
+    <string name="theme_system">システム</string>
+    <string name="theme_light">ライト</string>
+    <string name="theme_dark">ダーク</string>
+
+    <!-- 言語設定 -->
+    <string name="action_language">表示言語</string>
+    <string name="language_system">システム</string>
+    <string name="language_ja">日本語</string>
+    <string name="language_en">English</string>
+
+    <!-- NFC（マイ名刺） -->
+    <string name="btn_nfc_share">NFC タグに書き込む</string>
+    <string name="btn_save_to_contacts">端末の連絡先に保存</string>
+    <string name="nfc_unavailable">この端末では NFC が利用できないか無効になっています</string>
+    <string name="nfc_hold_to_tag">書き込む NFC タグに端末をかざしてください…</string>
+    <string name="nfc_write_success">NFC タグに名刺を書き込みました</string>
+    <string name="nfc_write_failed">NFC の書き込みに失敗しました: %s</string>
+    <string name="nfc_error_read_only">タグが読み取り専用です</string>
+    <string name="nfc_error_too_small">タグの容量が不足しています</string>
+    <string name="nfc_error_not_ndef">NDEF 非対応のタグです</string>
+
+    <!-- イベントモード（スキャン画面） -->
+    <string name="action_event_mode">イベントタグを設定</string>
+    <string name="event_mode_title">イベントモード</string>
+    <string name="event_name_hint">イベント名（撮影した名刺に自動タグ付け）</string>
+    <string name="set">設定</string>
+    <string name="clear">解除</string>
+    <string name="event_active_subtitle">イベント: %s</string>
+
+    <!-- フォローアップリマインダー -->
+    <string name="action_set_reminder">リマインダー設定</string>
+    <string name="reminder_set">リマインダーを設定しました</string>
+    <string name="reminder_set_inexact">リマインダーを設定しました（正確な時刻通知には端末設定でアラーム権限を許可してください）</string>
+    <string name="reminder_title">フォローアップリマインダー</string>
+    <string name="reminder_text">%s さんへのフォローアップ予定時刻です</string>
+    <string name="notification_permission_needed">リマインダーを使用するには通知権限を許可してください</string>
+    <string name="notification_channel_reminders">フォローアップリマインダー</string>
+
+    <!-- 音声メモ入力 -->
+    <string name="btn_dictate_notes">音声でメモ入力</string>
+    <string name="speech_prompt">メモを話してください</string>
+    <string name="speech_unavailable">この端末では音声認識を利用できません</string>
+
+    <!-- 会議メモ録音 -->
+    <string name="meeting_recorder_title">会議メモ録音</string>
+    <string name="meeting_start">録音を開始</string>
+    <string name="meeting_stop">録音を停止</string>
+    <string name="meeting_recording">録音中… 終了したら停止をタップ</string>
+    <string name="meeting_stopped">録音を停止しました — 内容を確認して保存してください</string>
+    <string name="meeting_idle">録音待機中</string>
+    <string name="meeting_saved">会議メモを連絡先に保存しました</string>
+    <string name="meeting_key_actions">主なアクション項目</string>
+    <string name="meeting_transcript_title">文字起こし</string>
+    <string name="meeting_transcript_empty">（聞き取り中…）</string>
+    <string name="meeting_no_actions">アクション項目はまだ検出されていません</string>
+    <string name="meeting_save">連絡先に保存</string>
+    <string name="meeting_share_chooser">会議メモを共有…</string>
+    <string name="meeting_recording_error">録音エラー（コード %d）</string>
+    <string name="btn_record_meeting">会議メモを録音</string>
+    <string name="record_permission_denied">会議メモを録音するにはマイク権限が必要です</string>
+
+    <!-- ウィジェット -->
+    <plurals name="widget_contact_count">
+        <item quantity="other">%d件の連絡先</item>
+    </plurals>
+
+    <!-- やり取り履歴 -->
+    <string name="delete_interaction_title">この履歴を削除しますか？</string>
+    <string-array name="interaction_types">
+        <item>メモ</item>
+        <item>電話</item>
+        <item>打ち合わせ</item>
+        <item>メール</item>
+    </string-array>
+
+    <!-- 重複統合画面 -->
+    <string name="btn_merge">統合する</string>
+    <string name="contacts_merged">連絡先を統合しました</string>
+    <string name="merge_field_empty">（未入力）</string>
+
+    <!-- アプリ情報・バッチスキャン -->
+    <string name="about_view_source">ソースコードを見る</string>
+    <string name="version_format">バージョン %1$s（ビルド %2$d）</string>
+    <string name="about_message">バージョン %1$s（ビルド %2$d）\nビルド日: %3$s\n\n名刺の撮影・AI 解析・管理をすべて端末内のみで完結します。アカウント登録やクラウド送信は一切行いません。\n\nオープンソース（LGPL v3）\ngithub.com/keimech/gemini-contactcard-scanner\n\n使用ライブラリ\n• CameraX — Apache 2.0\n• ML Kit Text Recognition — Google\n• ML Kit GenAI Prompt API (Gemini Nano) — Google\n• Room Database — Apache 2.0\n• Glide — Apache 2.0\n• ZXing — Apache 2.0\n• Material Components — Apache 2.0</string>
+    <string name="review_batch">確認へ進む</string>
+    <string name="action_batch_mode">連続スキャンモード</string>
+    <string name="btn_system_camera">標準カメラ</string>
+    <string name="extracted_details_title">抽出プレビュー</string>
+    <string name="extracted_name_label">氏名: %s</string>
+    <string name="extracted_company_label">会社名: %s</string>
+    <string name="extracted_job_label">役職: %s</string>
+    <string name="extracted_phone_label">電話: %s</string>
+    <string name="extracted_email_label">メール: %s</string>
+    <string name="extracted_address_label">住所: %s</string>
+    <string name="batch_status">バックグラウンド解析中: %1$d | 保存済: %2$d</string>
+    <string name="batch_mode_active">連続スキャンモード ON</string>
+    <string name="batch_status_format">撮影: %1$d件 | 解析完了: %2$d件</string>
+    <string name="parsing_remaining">解析中… 残り %1$d件</string>
+    <string name="review_title">スキャン結果の確認</string>
+    <string name="review_card_progress">%1$d / %2$d 件目</string>
+    <string name="btn_save_and_next">登録して次へ</string>
+    <string name="btn_skip_card">スキップ</string>
+    <string name="btn_prev_card">＜ 前へ</string>
+    <string name="btn_next_card">次へ ＞</string>
+    <string name="btn_save_all_remaining">残りをすべて登録</string>
+    <string name="review_completed_toast">%1$d件の連絡先を保存しました</string>
+    <string name="no_cards_to_review">確認する名刺がありません</string>
+
+    <!-- 一括再解析 -->
+    <string name="action_batch_reparse">既存名刺を一括再解析</string>
+    <string name="reparse_dialog_title">既存名刺の一括再解析</string>
+    <string name="reparse_dialog_message">最新の OCR・オンデバイス AI アルゴリズムで保存済み画像を再解析します。メモや手動タグはそのまま保持されます。</string>
+    <string name="reparse_mode_low_accuracy">未入力・精度が低い名刺のみ</string>
+    <string name="reparse_mode_all">画像のあるすべての名刺</string>
+    <string name="reparse_progress">再解析中… %1$d / %2$d</string>
+    <string name="reparse_completed">一括再解析が完了しました（%d件を更新）</string>
+    <string name="reparse_no_eligible">再解析対象の名刺が見つかりませんでした</string>
+    <string name="reparse_failed">再解析に失敗しました: %s</string>
+
+    <!-- バックアップ・インポートエラー・件名 -->
+    <string name="backup_error_open">バックアップファイルを開けませんでした</string>
+    <string name="backup_error_images_limit">バックアップ画像の合計サイズが上限（2 GB）を超えています</string>
+    <string name="backup_error_json_limit">backup.json がサイズ上限（50 MB）を超えています</string>
+    <string name="backup_error_json_missing">アーカイブ内に backup.json が見つかりません</string>
+    <string name="backup_error_read_10mb">ファイルを読み込めないか上限（10 MB）を超えています</string>
+    <string name="backup_error_newer_version">より新しいバージョンのアプリで作成されたバックアップです（v%d）。アプリを更新してから復元してください。</string>
+    <string name="backup_error_read_5mb">ファイルを読み込めないか上限（5 MB）を超えています</string>
+    <string name="backup_error_empty_file">ファイルが空です</string>
+    <string name="backup_subject_format">名刺バックアップ %s</string>
+    <string name="export_csv_subject">名刺連絡先一覧</string>
+    <string name="export_csv_selected_subject">名刺連絡先一覧（%d件）</string>
+
+    <!-- カメラズーム・ヒント -->
+    <string name="zoom_1x">1.0x</string>
+    <string name="zoom_2x">2.0x</string>
+    <string name="camera_dof_tip">ヒント: 端の文字がぼけるときは少し離して 2.0x ズームをご利用ください</string>
+
+    <!-- 設定画面・刷新 UI -->
+    <string name="action_settings">設定</string>
+    <string name="settings_title">設定</string>
+    <string name="settings_section_appearance">外観</string>
+    <string name="settings_section_ai">オンデバイス AI・OCR</string>
+    <string name="settings_section_data">データ管理</string>
+    <string name="settings_section_about">アプリ情報・プライバシー</string>
+    <string name="settings_ai_status_label">Gemini Nano の状態</string>
+    <string name="settings_ai_checking">端末の対応状況を確認中…</string>
+    <string name="settings_ai_available">利用可能（オンデバイス準備完了）</string>
+    <string name="settings_ai_downloadable">ダウンロード可能（タップして準備）</string>
+    <string name="settings_ai_downloading">モデルをダウンロード中…</string>
+    <string name="settings_ai_unavailable">非対応（強化版ルール解析で動作）</string>
+    <string name="settings_ai_prepare">AI モデルを準備</string>
+    <string name="settings_privacy_summary">完全オフライン動作。インターネット権限なし・クラウド送信なし・トラッキングなし。すべての名刺データと AI 解析は端末内のみで完結します。</string>
+    <string name="settings_export_csv">CSV をエクスポート</string>
+    <string name="settings_backup_zip">バックアップを作成（ZIP）</string>
+    <string name="settings_restore_backup">バックアップから復元</string>
+    <string name="settings_about_dialog">アプリ情報・オープンソースライセンス</string>
+
+    <!-- メイン・空状態 -->
+    <string name="empty_title">名刺がまだありません</string>
+    <string name="empty_subtitle">カメラで名刺をスキャンするかギャラリーから読み込むと、端末内で安全に整理できます。</string>
+    <string name="btn_scan_first">最初の名刺をスキャン</string>
+    <string name="fab_scan_label">スキャン</string>
+    <string name="clear_search">検索をクリア</string>
+
+    <!-- 詳細・編集セクション -->
+    <string name="quick_call">電話</string>
+    <string name="quick_email">メール</string>
+    <string name="quick_map">地図</string>
+    <string name="quick_share">共有</string>
+    <string name="section_basic_info">基本情報</string>
+    <string name="section_contact_info">連絡先</string>
+    <string name="section_notes_tags">メモ・タグ</string>
+    <string name="section_card_images">名刺画像</string>
+    <string name="raw_ocr_toggle_show">▶ OCR テキスト・解析デバッグ</string>
+    <string name="raw_ocr_toggle_hide">▼ OCR テキスト・解析デバッグ</string>
+    <string name="card_side_front">表面</string>
+    <string name="card_side_back">裏面</string>
+    <string name="scan_done_count">確認 (%d)</string>
+</resources>

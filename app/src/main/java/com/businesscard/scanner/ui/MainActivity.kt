@@ -211,7 +211,7 @@ class MainActivity : AppCompatActivity() {
                 context = this@MainActivity,
                 file = file,
                 mimeType = "text/csv",
-                subject = "Business Card Contacts (${cards.size})",
+                subject = getString(R.string.export_csv_selected_subject, cards.size),
                 chooserTitle = getString(R.string.export_via_chooser)
             )
         }

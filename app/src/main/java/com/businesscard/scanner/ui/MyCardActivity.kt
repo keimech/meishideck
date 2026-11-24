@@ -1,20 +1,15 @@
 package com.businesscard.scanner.ui
 
 import android.app.PendingIntent
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Color
 import android.nfc.NdefMessage
-import android.os.Build
 import android.nfc.NdefRecord
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.tech.Ndef
 import android.nfc.tech.NdefFormatable
-import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.provider.ContactsContract
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -23,15 +18,12 @@ import androidx.lifecycle.lifecycleScope
 import com.businesscard.scanner.R
 import com.businesscard.scanner.data.BusinessCard
 import com.businesscard.scanner.databinding.ActivityMyCardBinding
+import com.businesscard.scanner.util.ContactIntentUtils
+import com.businesscard.scanner.util.QrCodeUtils
 import com.businesscard.scanner.util.VCardUtils
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
-import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 class MyCardActivity : AppCompatActivity() {
 
@@ -125,14 +117,15 @@ class MyCardActivity : AppCompatActivity() {
                 if (ndef != null) {
                     ndef.connect()
                     try {
-                        if (!ndef.isWritable) throw Exception("Tag is read-only")
-                        if (ndef.maxSize < message.byteArrayLength) throw Exception("Tag capacity too small")
+                        if (!ndef.isWritable) throw Exception(getString(R.string.nfc_error_read_only))
+                        if (ndef.maxSize < message.byteArrayLength) throw Exception(getString(R.string.nfc_error_too_small))
                         ndef.writeNdefMessage(message)
                     } finally {
                         ndef.close()
                     }
                 } else {
-                    val formatable = NdefFormatable.get(tag) ?: throw Exception("Tag not NDEF-compatible")
+                    val formatable = NdefFormatable.get(tag)
+                        ?: throw Exception(getString(R.string.nfc_error_not_ndef))
                     formatable.connect()
                     try {
                         formatable.format(message)
@@ -153,36 +146,23 @@ class MyCardActivity : AppCompatActivity() {
         }
     }
 
+    private fun buildCurrentCard(): BusinessCard = BusinessCard(
+        personName = binding.editName.text.toString().trim(),
+        companyName = binding.editCompany.text.toString().trim(),
+        jobTitle = binding.editTitle.text.toString().trim(),
+        phone = binding.editPhone.text.toString().trim(),
+        mobile = binding.editMobile.text.toString().trim(),
+        email = binding.editEmail.text.toString().trim(),
+        website = binding.editWebsite.text.toString().trim()
+    )
+
     private fun saveToContacts() {
-        val name = binding.editName.text.toString().trim()
-        if (name.isBlank()) {
+        val card = buildCurrentCard()
+        if (card.personName.isBlank()) {
             Toast.makeText(this, getString(R.string.my_card_name_required), Toast.LENGTH_SHORT).show()
             return
         }
-        val intent = Intent(ContactsContract.Intents.Insert.ACTION).apply {
-            type = ContactsContract.RawContacts.CONTENT_TYPE
-            putExtra(ContactsContract.Intents.Insert.NAME, name)
-            putExtra(ContactsContract.Intents.Insert.COMPANY, binding.editCompany.text.toString().trim())
-            putExtra(ContactsContract.Intents.Insert.JOB_TITLE, binding.editTitle.text.toString().trim())
-            val phone = binding.editPhone.text.toString().trim()
-            if (phone.isNotBlank()) {
-                putExtra(ContactsContract.Intents.Insert.PHONE, phone)
-                putExtra(ContactsContract.Intents.Insert.PHONE_TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_WORK)
-            }
-            val mobile = binding.editMobile.text.toString().trim()
-            if (mobile.isNotBlank()) {
-                putExtra(ContactsContract.Intents.Insert.SECONDARY_PHONE, mobile)
-                putExtra(ContactsContract.Intents.Insert.SECONDARY_PHONE_TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
-            }
-            val email = binding.editEmail.text.toString().trim()
-            if (email.isNotBlank()) {
-                putExtra(ContactsContract.Intents.Insert.EMAIL, email)
-                putExtra(ContactsContract.Intents.Insert.EMAIL_TYPE, ContactsContract.CommonDataKinds.Email.TYPE_WORK)
-            }
-        }
-        try {
-            startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
+        ContactIntentUtils.startActivitySafely(this, ContactIntentUtils.buildInsertContactIntent(card)) {
             Toast.makeText(this, getString(R.string.no_app_for_action), Toast.LENGTH_SHORT).show()
         }
     }
@@ -209,17 +189,7 @@ class MyCardActivity : AppCompatActivity() {
             .apply()
     }
 
-    private fun buildVCard(): String = VCardUtils.buildVCardText(
-        BusinessCard(
-            personName = binding.editName.text.toString().trim(),
-            companyName = binding.editCompany.text.toString().trim(),
-            jobTitle = binding.editTitle.text.toString().trim(),
-            phone = binding.editPhone.text.toString().trim(),
-            mobile = binding.editMobile.text.toString().trim(),
-            email = binding.editEmail.text.toString().trim(),
-            website = binding.editWebsite.text.toString().trim()
-        )
-    )
+    private fun buildVCard(): String = VCardUtils.buildVCardText(buildCurrentCard())
 
     private suspend fun showQrCode() {
         val name = binding.editName.text.toString().trim()
@@ -227,21 +197,14 @@ class MyCardActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.my_card_name_required), Toast.LENGTH_SHORT).show()
             return
         }
-        val vcard = buildVCard()
         val bitmap = try {
-            withContext(Dispatchers.Default) {
-                val size = 512
-                val hints = mapOf(EncodeHintType.CHARACTER_SET to "UTF-8", EncodeHintType.MARGIN to 1)
-                val bits = QRCodeWriter().encode(vcard, BarcodeFormat.QR_CODE, size, size, hints)
-                Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565).also { bmp ->
-                    val pixels = IntArray(size * size) { i -> if (bits[i % size, i / size]) Color.BLACK else Color.WHITE }
-                    bmp.setPixels(pixels, 0, size, 0, 0, size, size)
-                }
-            }
-        } catch (e: Exception) {
+            QrCodeUtils.generateQrBitmap(buildVCard())
+        } catch (_: Exception) {
             Toast.makeText(this, getString(R.string.qr_generate_failed), Toast.LENGTH_SHORT).show()
             return
         }
+
+        if (isDestroyed || isFinishing) return
 
         val imageView = ImageView(this).apply {
             setImageBitmap(bitmap)
@@ -266,20 +229,14 @@ class MyCardActivity : AppCompatActivity() {
         }
         val vcard = buildVCard()
         lifecycleScope.launch {
-            val file = File(cacheDir, "exports/my_card.vcf")
-            withContext(Dispatchers.IO) {
-                file.parentFile?.mkdirs()
-                file.writeText(vcard)
-            }
-            val uri = FileProvider.getUriForFile(this@MyCardActivity, "${packageName}.fileprovider", file)
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/x-vcard"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            try {
-                startActivity(Intent.createChooser(intent, getString(R.string.my_card_share_chooser)))
-            } catch (e: ActivityNotFoundException) {
+            val chooser = ContactIntentUtils.createVCardShareIntent(
+                context = this@MyCardActivity,
+                vcardText = vcard,
+                fileName = "my_card.vcf",
+                chooserTitle = getString(R.string.my_card_share_chooser)
+            )
+            if (isDestroyed || isFinishing) return@launch
+            ContactIntentUtils.startActivitySafely(this@MyCardActivity, chooser) {
                 Toast.makeText(this@MyCardActivity, getString(R.string.no_app_for_share), Toast.LENGTH_SHORT).show()
             }
         }

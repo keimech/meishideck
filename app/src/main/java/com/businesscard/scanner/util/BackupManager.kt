@@ -152,7 +152,7 @@ object BackupManager {
     ): Int = withContext(Dispatchers.IO) {
         // 単一読み込み SAF URI にも対応するためストリームを1回だけ開き mark/reset で形式判定する
         val stream = context.contentResolver.openInputStream(uri)?.buffered()
-            ?: throw Exception("Could not open backup file")
+            ?: throw Exception(context.getString(R.string.backup_error_open))
         stream.use { s ->
             s.mark(2)
             val b0 = s.read()
@@ -203,7 +203,7 @@ object BackupManager {
                                         while (zis.read(buf).also { n = it } != -1) {
                                             totalImageBytes += n
                                             if (totalImageBytes > MAX_IMAGE_TOTAL_BYTES) {
-                                                throw Exception("Backup images exceed 2 GB limit")
+                                                throw Exception(context.getString(R.string.backup_error_images_limit))
                                             }
                                             out.write(buf, 0, n)
                                         }
@@ -213,7 +213,7 @@ object BackupManager {
                             }
                             entry.name == "backup.json" -> {
                                 jsonBytes = zis.readBytesWithLimit(MAX_BACKUP_JSON_BYTES)
-                                    ?: throw Exception("backup.json exceeds 50 MB limit")
+                                    ?: throw Exception(context.getString(R.string.backup_error_json_limit))
                             }
                         }
                     }
@@ -223,9 +223,9 @@ object BackupManager {
             }
 
             val text = jsonBytes?.toString(Charsets.UTF_8)
-                ?: throw Exception("backup.json not found in archive")
+                ?: throw Exception(context.getString(R.string.backup_error_json_missing))
             val count = AppDatabase.getDatabase(context.applicationContext).withTransaction {
-                parseAndInsertCards(text, imageEntryToPath, viewModel)
+                parseAndInsertCards(context, text, imageEntryToPath, viewModel)
             }
             committed = true
             // 重複スキップ等で参照されなかった一時画像ファイルを掃除する
@@ -247,13 +247,14 @@ object BackupManager {
         viewModel: BusinessCardViewModel
     ): Int {
         val bytes = stream.readBytesWithLimit(MAX_LEGACY_JSON_BYTES)
-            ?: throw Exception("Could not read file or backup exceeds 10 MB limit")
+            ?: throw Exception(context.getString(R.string.backup_error_read_10mb))
         return AppDatabase.getDatabase(context.applicationContext).withTransaction {
-            parseAndInsertCards(bytes.toString(Charsets.UTF_8), emptyMap(), viewModel)
+            parseAndInsertCards(context, bytes.toString(Charsets.UTF_8), emptyMap(), viewModel)
         }
     }
 
     private suspend fun parseAndInsertCards(
+        context: Context,
         jsonText: String,
         imageEntryToPath: Map<String, String>,
         viewModel: BusinessCardViewModel
@@ -261,10 +262,7 @@ object BackupManager {
         val root = JSONObject(jsonText)
         val version = if (root.has("version")) root.getInt("version") else 1
         if (version > BACKUP_VERSION) {
-            throw Exception(
-                "Backup was created by a newer version of the app (v$version). " +
-                    "Please update the app to restore this backup."
-            )
+            throw Exception(context.getString(R.string.backup_error_newer_version, version))
         }
         val arr = root.getJSONArray("contacts")
 
@@ -351,7 +349,7 @@ object BackupManager {
             context.contentResolver.openInputStream(uri)?.use {
                 it.readBytesWithLimit(MAX_IMPORT_FILE_BYTES)
             }
-        } ?: throw Exception("Could not read file or file exceeds 5 MB limit")
+        } ?: throw Exception(context.getString(R.string.backup_error_read_5mb))
 
         val text = bytes.toString(Charsets.UTF_8)
         val parsed = withContext(Dispatchers.Default) { VCardParser.parse(text) }
@@ -382,11 +380,11 @@ object BackupManager {
         val text = withContext(Dispatchers.IO) {
             context.contentResolver.openInputStream(uri)?.use {
                 it.readBytesWithLimit(MAX_IMPORT_FILE_BYTES)
-            } ?: throw Exception("Could not read file or file exceeds 5 MB limit")
+            } ?: throw Exception(context.getString(R.string.backup_error_read_5mb))
         }.toString(Charsets.UTF_8)
 
         val csvRows = CsvUtils.parseCsvRows(text)
-        if (csvRows.isEmpty()) throw Exception("File is empty")
+        if (csvRows.isEmpty()) throw Exception(context.getString(R.string.backup_error_empty_file))
 
         val headers = csvRows[0]
         val colMap = CsvUtils.mapCsvHeaders(headers)

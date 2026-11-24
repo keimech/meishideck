@@ -2,6 +2,7 @@ package com.businesscard.scanner.data
 
 import androidx.lifecycle.LiveData
 import com.businesscard.scanner.ocr.AutoTagger
+import com.businesscard.scanner.util.TagUtils
 
 class BusinessCardRepository(
     private val dao: BusinessCardDao,
@@ -13,9 +14,7 @@ class BusinessCardRepository(
     suspend fun insert(card: BusinessCard): Long {
         val suggested = AutoTagger.suggestTags(card)
         val augmented = if (suggested.isNotEmpty()) {
-            val existing = card.tags.split(",").map { it.trim() }.filter { it.isNotBlank() }
-            val merged = (existing + suggested).distinct().joinToString(",")
-            card.copy(tags = merged)
+            card.copy(tags = TagUtils.merge(card.tags, suggested))
         } else card
         return dao.insert(augmented)
     }

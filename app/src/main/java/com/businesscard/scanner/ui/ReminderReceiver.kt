@@ -42,6 +42,5 @@ class ReminderReceiver : BroadcastReceiver() {
         const val EXTRA_CARD_NAME = "extra_card_name"
         const val EXTRA_CARD_ID = "extra_card_id"
         const val CHANNEL_ID = "reminders"
-        const val CHANNEL_NAME = "Follow-up Reminders"
     }
 }

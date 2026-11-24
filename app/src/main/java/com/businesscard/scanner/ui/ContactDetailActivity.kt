@@ -5,17 +5,13 @@ import android.app.AlarmManager
 import android.app.DatePickerDialog
 import android.app.PendingIntent
 import android.app.TimePickerDialog
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.ContactsContract
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.Menu
@@ -34,27 +30,22 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
 import com.businesscard.scanner.R
 import com.businesscard.scanner.data.BusinessCard
 import com.businesscard.scanner.data.InteractionLog
 import com.businesscard.scanner.databinding.ActivityContactDetailBinding
 import com.businesscard.scanner.ocr.TextParser
+import com.businesscard.scanner.util.ContactIntentUtils
+import com.businesscard.scanner.util.QrCodeUtils
+import com.businesscard.scanner.util.TagUtils
 import com.businesscard.scanner.util.VCardUtils
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 
 class ContactDetailActivity : AppCompatActivity() {
 
@@ -213,7 +204,7 @@ class ContactDetailActivity : AppCompatActivity() {
         setField(binding.rowAddress, binding.textAddress, card.address)
         setField(binding.rowNotes, binding.textNotes, card.notes)
 
-        val tagList = card.tags.split(",").map { it.trim() }.filter { it.isNotBlank() }
+        val tagList = TagUtils.parse(card.tags)
         if (tagList.isNotEmpty()) {
             binding.chipGroupDetailTags.removeAllViews()
             tagList.forEach { tag ->
@@ -247,8 +238,12 @@ class ContactDetailActivity : AppCompatActivity() {
         // 生 OCR & パーサーデバッグ（デフォルト折りたたみ）
         if (card.rawTextFront.isNotBlank() || card.rawTextBack.isNotBlank()) {
             binding.textRawOcr.text = buildString {
-                if (card.rawTextFront.isNotBlank()) append("--- Front ---\n${card.rawTextFront}\n\n")
-                if (card.rawTextBack.isNotBlank()) append("--- Back ---\n${card.rawTextBack}")
+                if (card.rawTextFront.isNotBlank()) {
+                    append("--- ${getString(R.string.image_front_label)} ---\n${card.rawTextFront}\n\n")
+                }
+                if (card.rawTextBack.isNotBlank()) {
+                    append("--- ${getString(R.string.image_back_label)} ---\n${card.rawTextBack}")
+                }
             }
             if (binding.rawOcrContentContainer.visibility == View.VISIBLE) {
                 binding.textParseDebug.text = TextParser.debugParse(card.rawTextFront, card.rawTextBack)
@@ -313,9 +308,7 @@ class ContactDetailActivity : AppCompatActivity() {
     }
 
     private fun safeLaunch(intent: Intent) {
-        try {
-            startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
+        ContactIntentUtils.startActivitySafely(this, intent) {
             Toast.makeText(this, getString(R.string.no_app_for_action), Toast.LENGTH_SHORT).show()
         }
     }
@@ -328,7 +321,7 @@ class ContactDetailActivity : AppCompatActivity() {
         }
 
         binding.textNoInteractions.visibility = View.GONE
-        val fmt = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+        val fmt = android.text.format.DateFormat.getMediumDateFormat(this)
         val density = resources.displayMetrics.density
         val primaryColor = ContextCompat.getColor(this, R.color.m3_primary)
         val onSurfaceColor = ContextCompat.getColor(this, R.color.m3_on_surface)
@@ -490,11 +483,7 @@ class ContactDetailActivity : AppCompatActivity() {
     }
 
     private fun openImageViewer(paths: ArrayList<String>, startIndex: Int) {
-        startActivity(
-            Intent(this, ImageViewerActivity::class.java)
-                .putStringArrayListExtra(ImageViewerActivity.EXTRA_PATHS, paths)
-                .putExtra(ImageViewerActivity.EXTRA_START_INDEX, startIndex)
-        )
+        ImageViewerActivity.start(this, paths, startIndex)
     }
 
     private fun setField(row: View, textView: TextView, value: String) {
@@ -507,50 +496,20 @@ class ContactDetailActivity : AppCompatActivity() {
     }
 
     private fun saveToPhoneContacts(card: BusinessCard) {
-        val intent = Intent(ContactsContract.Intents.Insert.ACTION).apply {
-            type = ContactsContract.RawContacts.CONTENT_TYPE
-            putExtra(ContactsContract.Intents.Insert.NAME, card.personName)
-            putExtra(ContactsContract.Intents.Insert.COMPANY, card.companyName)
-            putExtra(ContactsContract.Intents.Insert.JOB_TITLE, card.jobTitle)
-            if (card.phone.isNotBlank()) {
-                putExtra(ContactsContract.Intents.Insert.PHONE, card.phone.lines().firstOrNull { it.isNotBlank() }.orEmpty())
-                putExtra(ContactsContract.Intents.Insert.PHONE_TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_WORK)
-            }
-            if (card.mobile.isNotBlank()) {
-                putExtra(ContactsContract.Intents.Insert.SECONDARY_PHONE, card.mobile.lines().firstOrNull { it.isNotBlank() }.orEmpty())
-                putExtra(ContactsContract.Intents.Insert.SECONDARY_PHONE_TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
-            }
-            if (card.email.isNotBlank()) {
-                putExtra(ContactsContract.Intents.Insert.EMAIL, card.email)
-                putExtra(ContactsContract.Intents.Insert.EMAIL_TYPE, ContactsContract.CommonDataKinds.Email.TYPE_WORK)
-            }
-            if (card.address.isNotBlank()) {
-                putExtra(ContactsContract.Intents.Insert.POSTAL, card.address)
-                putExtra(ContactsContract.Intents.Insert.POSTAL_TYPE, ContactsContract.CommonDataKinds.StructuredPostal.TYPE_WORK)
-            }
-            if (card.notes.isNotBlank()) {
-                putExtra(ContactsContract.Intents.Insert.NOTES, card.notes)
-            }
-        }
-        safeLaunch(intent)
+        safeLaunch(ContactIntentUtils.buildInsertContactIntent(card))
     }
 
     private fun shareVCard(card: BusinessCard) {
-        val vcard = buildVCardText(card)
+        val vcard = VCardUtils.buildVCardText(card)
         lifecycleScope.launch {
-            val file = File(cacheDir, "exports/contact.vcf")
-            withContext(Dispatchers.IO) {
-                file.parentFile?.mkdirs()
-                file.writeText(vcard)
-            }
+            val chooser = ContactIntentUtils.createVCardShareIntent(
+                context = this@ContactDetailActivity,
+                vcardText = vcard,
+                fileName = "contact.vcf",
+                chooserTitle = getString(R.string.share_contact_via)
+            )
             if (isDestroyed || isFinishing) return@launch
-            val uri = FileProvider.getUriForFile(this@ContactDetailActivity, "${packageName}.fileprovider", file)
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/x-vcard"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            safeLaunch(Intent.createChooser(shareIntent, getString(R.string.share_contact_via)))
+            safeLaunch(chooser)
         }
     }
 
@@ -634,18 +593,9 @@ class ContactDetailActivity : AppCompatActivity() {
     }
 
     private suspend fun showQrCode(card: BusinessCard) {
-        val vcard = buildVCardText(card)
         val bitmap = try {
-            withContext(Dispatchers.Default) {
-                val size = 512
-                val hints = mapOf(EncodeHintType.CHARACTER_SET to "UTF-8", EncodeHintType.MARGIN to 1)
-                val bits = QRCodeWriter().encode(vcard, BarcodeFormat.QR_CODE, size, size, hints)
-                Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565).also { bmp ->
-                    val pixels = IntArray(size * size) { i -> if (bits[i % size, i / size]) Color.BLACK else Color.WHITE }
-                    bmp.setPixels(pixels, 0, size, 0, 0, size, size)
-                }
-            }
-        } catch (e: Exception) {
+            QrCodeUtils.generateQrBitmap(VCardUtils.buildVCardText(card))
+        } catch (_: Exception) {
             Toast.makeText(this, getString(R.string.qr_generate_failed), Toast.LENGTH_SHORT).show()
             return
         }
@@ -666,8 +616,6 @@ class ContactDetailActivity : AppCompatActivity() {
             .setNegativeButton(R.string.close, null)
             .show()
     }
-
-    private fun buildVCardText(card: BusinessCard) = VCardUtils.buildVCardText(card)
 
     private fun checkAndOpenMeetingRecorder() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {

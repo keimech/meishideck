@@ -3,12 +3,12 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:id="@+id/action_save_contact"
-        android:title="Save to Contacts"
+        android:title="@string/action_save_to_contacts"
         android:icon="@drawable/ic_person_add"
         app:showAsAction="ifRoom" />
     <item
         android:id="@+id/action_edit"
-        android:title="Edit"
+        android:title="@string/action_edit"
         android:icon="@drawable/ic_edit"
         app:showAsAction="ifRoom" />
     <item
@@ -17,17 +17,17 @@
         app:showAsAction="never" />
     <item
         android:id="@+id/action_delete"
-        android:title="Delete"
+        android:title="@string/action_delete"
         android:icon="@drawable/ic_delete"
         app:showAsAction="ifRoom" />
     <item
         android:id="@+id/action_share_vcard"
-        android:title="Share vCard"
+        android:title="@string/action_share_vcard"
         android:icon="@drawable/ic_share"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_qr_code"
-        android:title="Show QR Code"
+        android:title="@string/action_show_qr"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_linkedin"

@@ -84,12 +84,7 @@ class BusinessCardViewModel(application: Application) : AndroidViewModel(applica
     fun getSortOrder(): SortOrder = _sortOrder.value ?: SortOrder.NAME_ASC
 
     suspend fun getAllTags(): List<String> =
-        repository.getAllTagStrings()
-            .flatMap { it.split(",") }
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .sorted()
+        com.businesscard.scanner.util.TagUtils.parseAllSorted(repository.getAllTagStrings())
 
     fun insert(card: BusinessCard, onResult: (Long) -> Unit = {}) = viewModelScope.launch {
         val id = repository.insert(card)
@@ -104,15 +99,6 @@ class BusinessCardViewModel(application: Application) : AndroidViewModel(applica
     fun delete(card: BusinessCard) = viewModelScope.launch { deleteNow(card) }
     suspend fun deleteNow(card: BusinessCard) {
         repository.delete(card)
-        deleteImageFiles(card.frontImagePath, card.backImagePath)
-    }
-
-    // Used by swipe-to-delete, which offers an Undo action: removes only the DB row so
-    // the UI updates immediately, but leaves the image files in place since Undo
-    // re-inserts the same card object pointing at those same paths. Call cleanupImages
-    // once the Undo window has passed (see MainActivity's Snackbar.Callback).
-    fun deleteRowOnly(card: BusinessCard) = viewModelScope.launch { repository.delete(card) }
-    fun cleanupImages(card: BusinessCard) = viewModelScope.launch {
         deleteImageFiles(card.frontImagePath, card.backImagePath)
     }
 

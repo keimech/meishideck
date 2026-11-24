@@ -1,6 +1,7 @@
 package com.businesscard.scanner.ocr
 
 import com.businesscard.scanner.data.BusinessCard
+import com.businesscard.scanner.util.TagUtils
 
 object AutoTagger {
 
@@ -23,7 +24,7 @@ object AutoTagger {
 
     fun suggestTags(card: BusinessCard): List<String> {
         val text = "${card.personName} ${card.jobTitle} ${card.companyName} ${card.rawTextFront} ${card.rawTextBack}"
-        val existing = card.tags.split(",").map { it.trim().lowercase() }.toSet()
+        val existing = TagUtils.parse(card.tags).map { it.lowercase() }.toSet()
         return rules
             .filter { (regex, tag) -> regex.containsMatchIn(text) && tag !in existing }
             .map { (_, tag) -> tag }
