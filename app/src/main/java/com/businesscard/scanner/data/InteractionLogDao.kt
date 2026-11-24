@@ -12,6 +12,10 @@ interface InteractionLogDao {
     @Delete
     suspend fun delete(log: InteractionLog)
 
+    @Query("SELECT * FROM interaction_log")
+    suspend fun getAllLogs(): List<InteractionLog>
+
+
     @Query("SELECT * FROM interaction_log WHERE cardId = :cardId ORDER BY timestamp DESC")
     fun getLogsForCard(cardId: Long): LiveData<List<InteractionLog>>
 }

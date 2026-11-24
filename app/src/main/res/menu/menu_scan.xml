@@ -2,12 +2,16 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/action_batch_mode"
-        android:title="@string/action_batch_mode"
-        app:showAsAction="never" />
-    <item
         android:id="@+id/action_event_tag"
         android:title="@string/action_event_mode"
         android:icon="@drawable/ic_event"
         app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_batch_mode"
+        android:title="@string/action_batch_mode"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_photoscan"
+        android:title="@string/open_photoscan"
+        app:showAsAction="never" />
 </menu>

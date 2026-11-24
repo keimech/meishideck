@@ -195,4 +195,219 @@ class TextParserTest {
         assertTrue(result.email.isBlank())
         assertTrue(result.phone.isBlank())
     }
+
+    // ──── FAX 番号の除外 ────
+
+    @Test fun `FAX number is excluded from both phone and mobile`() {
+        val ocr = "山田 太郎\nTEL: 03-1234-5678\nFAX: 03-1234-5679"
+        val result = TextParser.parse(ocr)
+        assertEquals("03-1234-5678", result.phone)
+        assertEquals("", result.mobile)
+        assertFalse(result.phone.contains("03-1234-5679"))
+        assertFalse(result.mobile.contains("03-1234-5679"))
+    }
+
+    @Test fun `Japanese FAX label is excluded while landline is kept`() {
+        val ocr = "山田 太郎\n電話: 03-1234-5678\nファックス: 03-1234-5679"
+        val result = TextParser.parse(ocr)
+        assertEquals("03-1234-5678", result.phone)
+        assertEquals("", result.mobile)
+    }
+
+    // ──── 日本の携帯番号・固定電話分類 ────
+
+    @Test fun `Japanese mobile prefixes 090 080 070 and international 81 90 classified as mobile`() {
+        val r090 = TextParser.parse("山田 太郎\n090-1234-5678")
+        assertEquals("090-1234-5678", r090.mobile)
+        assertEquals("", r090.phone)
+
+        val r080 = TextParser.parse("山田 太郎\n080-9876-5432")
+        assertEquals("080-9876-5432", r080.mobile)
+        assertEquals("", r080.phone)
+
+        val r070 = TextParser.parse("山田 太郎\n070-1111-2222")
+        assertEquals("070-1111-2222", r070.mobile)
+        assertEquals("", r070.phone)
+
+        val rIntl = TextParser.parse("山田 太郎\n+81 90-1234-5678")
+        assertEquals("+81 90-1234-5678", rIntl.mobile)
+        assertEquals("", rIntl.phone)
+    }
+
+    @Test fun `labeled Japanese mobile and landline separated accurately`() {
+        val ocr = "山田 太郎\nTEL: 03-1234-5678\n携帯: 090-1234-5678"
+        val result = TextParser.parse(ocr)
+        assertEquals("03-1234-5678", result.phone)
+        assertEquals("090-1234-5678", result.mobile)
+    }
+
+    @Test fun `unlabeled Japanese landline classified as phone`() {
+        val ocr = "山田 太郎\n03-5555-6666\ntaro@example.com\n090-7777-8888"
+        val result = TextParser.parse(ocr)
+        assertEquals("03-5555-6666", result.phone)
+        assertEquals("090-7777-8888", result.mobile)
+    }
+
+    // ──── 日本語役職の抽出 ────
+
+    @Test fun `Japanese job titles extracted and not misclassified as person name`() {
+        val ceoResult = TextParser.parse("株式会社サンプル\n代表取締役社長\n山田 太郎")
+        assertEquals("代表取締役社長", ceoResult.jobTitle)
+        assertEquals("山田 太郎", ceoResult.personName)
+        assertNotEquals("代表取締役社長", ceoResult.personName)
+
+        val managerResult = TextParser.parse("株式会社サンプル\n営業部 部長\n佐藤 花子")
+        assertEquals("営業部 部長", managerResult.jobTitle)
+        assertEquals("佐藤 花子", managerResult.personName)
+        assertNotEquals("営業部 部長", managerResult.personName)
+
+        val engineerResult = TextParser.parse("株式会社サンプル\nシニアエンジニア\n鈴木 一郎")
+        assertEquals("シニアエンジニア", engineerResult.jobTitle)
+        assertEquals("鈴木 一郎", engineerResult.personName)
+        assertNotEquals("シニアエンジニア", engineerResult.personName)
+    }
+
+    // ──── 日本語法人格の抽出 ────
+
+    @Test fun `Japanese corporate legal entities extracted as company name`() {
+        val assocResult = TextParser.parse("一般社団法人サンプル協会\n山田 太郎\ntaro@example.org")
+        assertEquals("一般社団法人サンプル協会", assocResult.companyName)
+        assertEquals("山田 太郎", assocResult.personName)
+
+        val llcResult = TextParser.parse("合同会社テスト\n佐藤 花子\nhana@test.co.jp")
+        assertEquals("合同会社テスト", llcResult.companyName)
+        assertEquals("佐藤 花子", llcResult.personName)
+    }
+
+    // ──── 複数行の日本語住所連結 ────
+
+    @Test fun `multi-line Japanese address joins postal code prefecture and building lines`() {
+        val ocr = "山田 太郎\n株式会社サンプル\n〒100-0001\n東京都千代田区千代田1-1-1\nサンプルビル 5F\nTEL: 03-1234-5678"
+        val result = TextParser.parse(ocr)
+        assertEquals("〒100-0001 東京都千代田区千代田1-1-1 サンプルビル 5F", result.address)
+        assertEquals("山田 太郎", result.personName)
+        assertEquals("株式会社サンプル", result.companyName)
+    }
+
+    // ──── sanitizeAndMerge のハルシネーション検出・誤分類防御 ────
+
+    @Test fun `sanitizeAndMerge rejects hallucinated email and phone and falls back`() {
+        val rawText = "山田 太郎\n株式会社サンプル\nTEL: 03-1234-5678\ntaro@example.com"
+        val fallback = TextParser.parse(rawText)
+        val ai = TextParser.ParsedContact(
+            personName = "山田 太郎",
+            companyName = "株式会社サンプル",
+            phone = "03-9999-0000",
+            mobile = "090-8888-7777",
+            email = "hallucinated@fake.example"
+        )
+
+        val merged = TextParser.sanitizeAndMerge(ai, fallback, rawText)
+        assertEquals("taro@example.com", merged.email)
+        assertEquals("03-1234-5678", merged.phone)
+        assertEquals("", merged.mobile)
+    }
+
+    @Test fun `sanitizeAndMerge excludes FAX number placed in phone by AI`() {
+        val rawText = "山田 太郎\nTEL: 03-1234-5678\nFAX: 03-1234-5679"
+        val fallback = TextParser.parse(rawText)
+        val ai = TextParser.ParsedContact(
+            personName = "山田 太郎",
+            phone = "03-1234-5679",
+            mobile = "03-1234-5679"
+        )
+
+        val merged = TextParser.sanitizeAndMerge(ai, fallback, rawText)
+        assertEquals("03-1234-5678", merged.phone)
+        assertEquals("", merged.mobile)
+    }
+
+    @Test fun `sanitizeAndMerge moves Japanese mobile number from phone to mobile`() {
+        val rawText = "山田 太郎\nTEL: 03-1234-5678\n090-1234-5678"
+        val fallback = TextParser.ParsedContact(
+            personName = "山田 太郎",
+            phone = "03-1234-5678",
+            mobile = ""
+        )
+        val ai = TextParser.ParsedContact(
+            personName = "山田 太郎",
+            phone = "090-1234-5678",
+            mobile = ""
+        )
+
+        val merged = TextParser.sanitizeAndMerge(ai, fallback, rawText)
+        assertEquals("03-1234-5678", merged.phone)
+        assertEquals("090-1234-5678", merged.mobile)
+    }
+
+    @Test fun `sanitizeAndMerge rejects company or department name placed in personName`() {
+        val rawText = "株式会社サンプル\n営業部\n山田 太郎"
+        val fallback = TextParser.parse(rawText)
+
+        val aiWithDepartment = TextParser.ParsedContact(
+            personName = "営業部",
+            companyName = "株式会社サンプル"
+        )
+        val mergedDept = TextParser.sanitizeAndMerge(aiWithDepartment, fallback, rawText)
+        assertEquals("山田 太郎", mergedDept.personName)
+
+        val aiWithCompany = TextParser.ParsedContact(
+            personName = "株式会社サンプル",
+            companyName = "株式会社サンプル"
+        )
+        val mergedComp = TextParser.sanitizeAndMerge(aiWithCompany, fallback, rawText)
+        assertEquals("山田 太郎", mergedComp.personName)
+    }
+
+    @Test fun `sanitizeAndMerge validates phoneticName and normalizes Katakana to Hiragana`() {
+        val rawText = "山田 太郎\nヤマダ タロウ\n株式会社サンプル"
+        val fallback = TextParser.ParsedContact(
+            personName = "山田 太郎",
+            phoneticName = "やまだ たろう",
+            companyName = "株式会社サンプル"
+        )
+
+        // 漢字を含むふりがなは棄却されフォールバックが採用される
+        val aiWithKanji = TextParser.ParsedContact(
+            personName = "山田 太郎",
+            phoneticName = "山田 太郎",
+            companyName = "株式会社サンプル"
+        )
+        assertEquals("やまだ たろう", TextParser.sanitizeAndMerge(aiWithKanji, fallback, rawText).phoneticName)
+
+        // URL を含むふりがなは棄却される
+        val emptyPhoneticFallback = fallback.copy(phoneticName = "")
+        val aiWithUrl = TextParser.ParsedContact(
+            personName = "山田 太郎",
+            phoneticName = "https://example.com",
+            companyName = "株式会社サンプル"
+        )
+        assertEquals("", TextParser.sanitizeAndMerge(aiWithUrl, emptyPhoneticFallback, rawText).phoneticName)
+
+        // カタカナのふりがなはひらがなに正規化される
+        val aiWithKatakana = TextParser.ParsedContact(
+            personName = "山田 太郎",
+            phoneticName = "ヤマダ タロウ",
+            companyName = "株式会社サンプル"
+        )
+        assertEquals("やまだ たろう", TextParser.sanitizeAndMerge(aiWithKatakana, emptyPhoneticFallback, rawText).phoneticName)
+    }
+
+    @Test fun `sanitizeAndMerge rejects bare email domain placed in website`() {
+        val rawText = "山田 太郎\ntaro@example.com"
+        val fallback = TextParser.parse(rawText)
+        val aiBareDomain = TextParser.ParsedContact(
+            personName = "山田 太郎",
+            email = "taro@example.com",
+            website = "example.com"
+        )
+
+        val mergedBare = TextParser.sanitizeAndMerge(aiBareDomain, fallback, rawText)
+        assertEquals("", mergedBare.website)
+
+        // 明示的な URL 形式は保持される
+        val aiExplicitUrl = aiBareDomain.copy(website = "https://example.com")
+        val mergedExplicit = TextParser.sanitizeAndMerge(aiExplicitUrl, fallback, rawText)
+        assertEquals("https://example.com", mergedExplicit.website)
+    }
 }

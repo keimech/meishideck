@@ -55,9 +55,14 @@ interface BusinessCardDao {
     @Query("SELECT * FROM business_cards WHERE ',' || tags || ',' LIKE '%,' || :tag || ',%' ESCAPE '\\' ORDER BY createdAt DESC")
     fun getCardsByTag(tag: String): LiveData<List<BusinessCard>>
 
+    @Query("UPDATE interaction_log SET cardId = :targetId WHERE cardId = :sourceId")
+    suspend fun moveInteractionLogs(sourceId: Long, targetId: Long)
+
     @Transaction
     suspend fun mergeCards(updated: BusinessCard, toDelete: BusinessCard) {
+        require(updated.id != toDelete.id)
         update(updated)
+        moveInteractionLogs(toDelete.id, updated.id)
         delete(toDelete)
     }
 

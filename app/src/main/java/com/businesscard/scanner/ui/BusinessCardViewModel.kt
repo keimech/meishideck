@@ -146,6 +146,10 @@ class BusinessCardViewModel(application: Application) : AndroidViewModel(applica
 
     fun getLogsForCard(cardId: Long) = repository.getLogsForCard(cardId)
 
+    suspend fun getAllLogs() = repository.getAllLogs()
+    suspend fun insertLogNow(log: InteractionLog) = repository.insertLog(log)
+
+
     fun insertLog(log: InteractionLog) = viewModelScope.launch { repository.insertLog(log) }
 
     fun deleteLog(log: InteractionLog) = viewModelScope.launch { repository.deleteLog(log) }
@@ -157,12 +161,18 @@ class BusinessCardViewModel(application: Application) : AndroidViewModel(applica
         geminiParser: com.businesscard.scanner.ocr.GeminiContactParser
     ): BusinessCard? = withContext(Dispatchers.IO) {
         if (card.frontImagePath.isBlank() && card.backImagePath.isBlank()) return@withContext null
-        val frontText = if (card.frontImagePath.isNotBlank()) ocrHelper.recognizeFile(context, card.frontImagePath) else ""
-        val backText = if (card.backImagePath.isNotBlank()) ocrHelper.recognizeFile(context, card.backImagePath) else ""
+        val frontOcr = if (card.frontImagePath.isNotBlank()) ocrHelper.recognizeFileWithLayout(context, card.frontImagePath) else com.businesscard.scanner.ocr.OcrResult()
+        val backOcr = if (card.backImagePath.isNotBlank()) ocrHelper.recognizeFileWithLayout(context, card.backImagePath) else com.businesscard.scanner.ocr.OcrResult()
 
-        if (frontText.isBlank() && backText.isBlank()) return@withContext null
+        if (frontOcr.plainText.isBlank() && backOcr.plainText.isBlank()) return@withContext null
 
-        val parsed = com.businesscard.scanner.ocr.TextParser.parseSmart(frontText, backText, geminiParser)
+        val parsed = com.businesscard.scanner.ocr.TextParser.parseSmart(
+            frontText = frontOcr.plainText,
+            backText = backOcr.plainText,
+            geminiParser = geminiParser,
+            annotatedFrontText = frontOcr.layoutAnnotatedText,
+            annotatedBackText = backOcr.layoutAnnotatedText
+        )
 
         val updated = card.copy(
             personName   = parsed.personName.ifBlank { card.personName },
@@ -174,8 +184,8 @@ class BusinessCardViewModel(application: Application) : AndroidViewModel(applica
             email        = parsed.email.ifBlank { card.email },
             website      = parsed.website.ifBlank { card.website },
             address      = parsed.address.ifBlank { card.address },
-            rawTextFront = frontText.ifBlank { card.rawTextFront },
-            rawTextBack  = backText.ifBlank { card.rawTextBack }
+            rawTextFront = frontOcr.plainText.ifBlank { card.rawTextFront },
+            rawTextBack  = backOcr.plainText.ifBlank { card.rawTextBack }
         )
         updated
     }

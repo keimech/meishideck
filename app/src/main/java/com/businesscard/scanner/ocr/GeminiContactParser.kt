@@ -13,37 +13,37 @@ import com.google.mlkit.genai.schema.annotations.Guide
 
 @Generable("Structured contact details extracted from a business card")
 data class GenerableParsedContact(
-    @Guide(description = "Full name of the person (e.g. 山田 太郎, John Smith, 張小明, 김철수). Exclude department names, division names, affiliations, and company names (e.g. 営業部, 開発本部, Sales Dept). If both Japanese and English names are present, ALWAYS prefer the Japanese name. Normalize any erratic spaces or character fragmentation in the OCR text (e.g. 田　中正　人 -> 田中 正人, J o h n S m i t h -> John Smith) into clean standard formatting with a single space between surname and given name. Exclude honorifics like 様, 殿")
+    @Guide(description = "Full name of the person ONLY (e.g. 山田 太郎, John Smith, 張小明, 김철수). Lines tagged [LARGE] are strong candidates. Exclude department names, division names, affiliations, job titles, and company names. If both Japanese and English names are present, ALWAYS prefer the Japanese name. Normalize erratic OCR spaces into a single space between surname and given name. Exclude honorifics like 様, 殿. Leave empty if absent.")
     val personName: String = "",
 
-    @Guide(description = "Furigana or phonetic reading of the person's name in Hiragana (e.g. やまだ たろう). ONLY extract Furigana reading for the person's name (personName). NEVER extract company names, department names, English corporate words (Inc, Corp, Co, Ltd, Group, Solutions), or website URLs into phoneticName. If no phonetic reading for personName is present on the card, leave phoneticName empty ('').")
+    @Guide(description = "Furigana or phonetic reading of the person's name in Hiragana ONLY (e.g. やまだ たろう). Convert katakana or romaji reading of the person's name to hiragana if printed on the card. NEVER put company names, department names, URLs, or Kanji here. Leave empty if no reading is present.")
     val phoneticName: String = "",
 
-    @Guide(description = "Full official company or organization name (e.g. 株式会社サンプル, Acme Corp). Include corporate suffixes like 株式会社, 有限会社, 合同会社, Ltd., Inc., Co.")
+    @Guide(description = "Full official company or organization name (e.g. 株式会社サンプル, Acme Corp). Include corporate suffixes like 株式会社, 有限会社, 合同会社, 一般社団法人, Ltd., Inc., Co. Leave empty if absent.")
     val companyName: String = "",
 
-    @Guide(description = "Job title, rank, or position (e.g. 代表取締役社長, 営業部長, Director, Senior Engineer)")
+    @Guide(description = "Job title, department/division, rank, or position (e.g. 代表取締役社長, 営業部 部長, Director, Senior Engineer). Leave empty if absent.")
     val jobTitle: String = "",
 
-    @Guide(description = "Office or landline telephone number")
+    @Guide(description = "Office or landline telephone number ONLY. NEVER include FAX numbers (labeled FAX, F:, ファックス) and NEVER include mobile numbers (090/080/070). Copy digits exactly from OCR text; never invent numbers.")
     val phone: String = "",
 
-    @Guide(description = "Mobile or cellular telephone number")
+    @Guide(description = "Mobile or cellular telephone number ONLY (e.g. 090-xxxx-xxxx, 080-xxxx-xxxx, 070-xxxx-xxxx, +81-90-..., 04xx, or numbers labeled Mobile/M:/携帯). NEVER include FAX numbers. Copy digits exactly from OCR text.")
     val mobile: String = "",
 
-    @Guide(description = "Email address")
+    @Guide(description = "Email address copied verbatim from OCR text. Leave empty if not present.")
     val email: String = "",
 
-    @Guide(description = "Official website URL (e.g. https://example.com, www.example.com). Do NOT extract the domain part of the email address (e.g. example.com from taro@example.com) as a website unless explicitly printed as a website URL.")
+    @Guide(description = "Official website URL explicitly printed on the card (e.g. https://example.com, www.example.com). Do NOT extract the domain part of an email address as website unless explicitly printed separately.")
     val website: String = "",
 
-    @Guide(description = "Physical postal address or office location (e.g. 〒100-0001 東京都千代田区1-1-1 サンプルビル5F). Include postal code, prefecture, city, street, and building/floor name if available.")
+    @Guide(description = "Full physical postal address including postal code (〒xxx-xxxx), prefecture, city, street, and building/floor if available. Leave empty if absent.")
     val address: String = "",
 
-    @Guide(description = "Any handwritten notes, marginalia, or personal annotations written on the card (e.g. met at conference, follow up next week)")
+    @Guide(description = "Any handwritten notes, marginalia, or personal annotations written on the card. Leave empty if none.")
     val handwrittenNote: String = "",
 
-    @Guide(description = "Any handwritten date or meeting date written on the card (e.g. 2024-10-15, 2024年10月15日)")
+    @Guide(description = "Any handwritten date or meeting date written on the card (e.g. 2024-10-15, 2024年10月15日). Leave empty if none.")
     val handwrittenDate: String = ""
 )
 
@@ -56,9 +56,11 @@ class GeminiContactParser {
     @Volatile
     private var cachedStatus: Int? = null
 
-    suspend fun checkStatus(): Int {
-        val cached = cachedStatus
-        if (cached != null) return cached
+    suspend fun checkStatus(forceRefresh: Boolean = false): Int {
+        if (!forceRefresh) {
+            val cached = cachedStatus
+            if (cached != null) return cached
+        }
         return try {
             val status = generativeModel.checkStatus()
             cachedStatus = status
@@ -86,7 +88,7 @@ class GeminiContactParser {
 
     suspend fun downloadIfNeeded(onProgress: ((String) -> Unit)? = null) {
         cachedStatus = null
-        val status = checkStatus()
+        val status = checkStatus(forceRefresh = true)
         if (status == FeatureStatus.DOWNLOADABLE) {
             try {
                 generativeModel.download().collect { downloadStatus ->
@@ -106,7 +108,12 @@ class GeminiContactParser {
         }
     }
 
-    suspend fun parseWithGemini(frontText: String, backText: String = ""): TextParser.ParsedContact? {
+    suspend fun parseWithGemini(
+        frontText: String,
+        backText: String = "",
+        annotatedFrontText: String = "",
+        annotatedBackText: String = ""
+    ): TextParser.ParsedContact? {
         if (frontText.isBlank() && backText.isBlank()) return null
 
         return try {
@@ -120,16 +127,30 @@ class GeminiContactParser {
                 return null
             }
 
+            val effectiveFront = annotatedFrontText.ifBlank { frontText }
+            val effectiveBack = annotatedBackText.ifBlank { backText }
+
             val combinedText = buildString {
-                if (frontText.isNotBlank()) append("Front:\n").append(frontText).append("\n")
-                if (backText.isNotBlank()) append("Back:\n").append(backText)
+                if (effectiveFront.isNotBlank()) append("Front:\n").append(effectiveFront).append("\n")
+                if (effectiveBack.isNotBlank()) append("Back:\n").append(effectiveBack)
             }.trim()
 
-            val promptText = "Extract contact details from OCR text:\n$combinedText\nNote: If the person's name appears in both Japanese (Kanji/Kana) and English/Romaji, ALWAYS prioritize the Japanese name. If surname and given name are separated by large spaces or split across lines, join them into a single full name (e.g. 山田 太郎)."
+            val promptText = buildString {
+                appendLine("Extract business card contact fields strictly from the OCR text below.")
+                appendLine("Rules:")
+                appendLine("1. NEVER invent, guess, or hallucinate values not present in the OCR text. Leave missing fields as \"\".")
+                appendLine("2. Lines prefixed with [LARGE] were printed in larger font on the card (strong candidates for personName or companyName). Do NOT include the [LARGE] prefix in output values.")
+                appendLine("3. If both Japanese and English/Romaji names exist, set personName to the Japanese name (normalized with one space, e.g. 山田 太郎) and phoneticName to its Hiragana reading.")
+                appendLine("4. Exclude FAX numbers (FAX/F:/ファックス) from both phone and mobile.")
+                appendLine("5. Put Japanese mobile numbers (090/080/070/+81-90/80/70) or Mobile/M:/携帯 numbers in mobile, and office/landline numbers in phone.")
+                appendLine("6. Join split address lines (postal code + prefecture/city + building/floor) into one address string.")
+                appendLine()
+                append(combinedText)
+            }
 
             val baseRequest = generateContentRequest(TextPart(promptText)) {
                 temperature = 0.0f
-                maxOutputTokens = 160
+                maxOutputTokens = MAX_OUTPUT_TOKENS
             }
 
             val typedRequest = generateTypedContentRequest(
@@ -141,17 +162,17 @@ class GeminiContactParser {
             val candidate = response.candidates.firstOrNull()?.response
             if (candidate != null) {
                 TextParser.ParsedContact(
-                    personName = CjkUtils.normalizeSpacing(candidate.personName),
-                    phoneticName = CjkUtils.normalizeSpacing(candidate.phoneticName),
-                    companyName = CjkUtils.normalizeSpacing(candidate.companyName),
-                    jobTitle = CjkUtils.normalizeSpacing(candidate.jobTitle),
-                    phone = candidate.phone,
-                    mobile = candidate.mobile,
-                    email = candidate.email,
-                    website = candidate.website,
-                    address = CjkUtils.normalizeSpacing(candidate.address),
-                    handwrittenNote = candidate.handwrittenNote,
-                    handwrittenDate = candidate.handwrittenDate
+                    personName = stripMarker(CjkUtils.normalizeSpacing(candidate.personName)),
+                    phoneticName = stripMarker(CjkUtils.normalizeSpacing(candidate.phoneticName)),
+                    companyName = stripMarker(CjkUtils.normalizeSpacing(candidate.companyName)),
+                    jobTitle = stripMarker(CjkUtils.normalizeSpacing(candidate.jobTitle)),
+                    phone = stripMarker(candidate.phone),
+                    mobile = stripMarker(candidate.mobile),
+                    email = stripMarker(candidate.email),
+                    website = stripMarker(candidate.website),
+                    address = stripMarker(CjkUtils.normalizeSpacing(candidate.address)),
+                    handwrittenNote = stripMarker(candidate.handwrittenNote),
+                    handwrittenDate = stripMarker(candidate.handwrittenDate)
                 )
             } else {
                 Log.w(TAG, "Gemini Nano response candidate was null")
@@ -163,6 +184,9 @@ class GeminiContactParser {
         }
     }
 
+    private fun stripMarker(value: String): String =
+        value.replace(OcrHelper.LARGE_PREFIX, "").replace("[LARGE]", "").trim()
+
     fun close() {
         try {
             generativeModel.close()
@@ -173,5 +197,6 @@ class GeminiContactParser {
 
     companion object {
         private const val TAG = "GeminiContactParser"
+        private const val MAX_OUTPUT_TOKENS = 512
     }
 }

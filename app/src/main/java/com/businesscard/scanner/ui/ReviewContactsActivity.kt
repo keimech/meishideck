@@ -124,10 +124,14 @@ class ReviewContactsActivity : AppCompatActivity() {
         if (remainingCount > 0) {
             val posDisplay = (currentPos + 1).coerceAtMost(remainingCount)
             supportActionBar?.subtitle = getString(R.string.review_card_progress, posDisplay, remainingCount)
+            binding.reviewProgress.visibility = View.VISIBLE
+            binding.reviewProgress.max = remainingCount
+            binding.reviewProgress.setProgressCompat(posDisplay, true)
             binding.btnPrevCard.isEnabled = currentPos > 0
             binding.btnNextCard.isEnabled = currentPos < remainingCount - 1
         } else {
             supportActionBar?.subtitle = null
+            binding.reviewProgress.visibility = View.GONE
             binding.btnPrevCard.isEnabled = false
             binding.btnNextCard.isEnabled = false
         }
@@ -136,6 +140,7 @@ class ReviewContactsActivity : AppCompatActivity() {
     private fun showEmptyState() {
         binding.viewPagerReview.visibility = View.GONE
         binding.bottomBar.visibility = View.GONE
+        binding.reviewProgress.visibility = View.GONE
         binding.layoutEmpty.visibility = View.VISIBLE
         supportActionBar?.subtitle = null
     }

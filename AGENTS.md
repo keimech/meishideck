@@ -51,21 +51,24 @@ app/src/main/java/com/businesscard/scanner/
 │   ├── BatchResultWrapper.kt   # Parcelable wrapper for passing batch scan items
 │   └── CjkUtils.kt             # CJK, Hangul & multilingual space normalization utilities
 ├── ui/                         # UI Presentation Layer (Activities & ViewModels)
-│   ├── MainActivity.kt         # Main contacts list, search, tag filter, import/backup
-│   ├── ScanActivity.kt         # Camera/Gallery scan, OCR & Gemini Nano extraction
+│   ├── MainActivity.kt         # Main contacts list, persistent search, tag filter, card thumbnails
+│   ├── ScanActivity.kt         # Fullscreen CameraX scan, card guide overlay, OCR & Gemini Nano extraction
+│   ├── CardGuideOverlayView.kt # Business-card aspect ratio (91:55) viewfinder guide overlay
+│   ├── SettingsActivity.kt     # Unified settings (theme, Gemini Nano status/prepare, batch re-parse, backup/import/export)
 │   ├── ReviewContactsActivity.kt # Step-by-step review & edit screen for batch scan verification
 │   ├── ReviewAdapter.kt        # ViewPager2 adapter for card review and inline field editing
 │   ├── ReviewViewModel.kt      # ViewModel for batch review persistence operations
-│   ├── ContactDetailActivity.kt# Contact details, interaction logs, rescan
-│   ├── EditContactActivity.kt   # Contact edit, card image display & zoom, manual tag management
+│   ├── ContactDetailActivity.kt# Hero card viewer, quick actions, contact details, interaction logs, rescan
+│   ├── EditContactActivity.kt   # 3-section contact edit form, card image preview & zoom, manual tag management
 │   ├── MyCardActivity.kt       # Digital card creation, QR code, NFC tag write
 │   ├── MeetingRecorderActivity.kt # Speech-to-text recording & action extraction
 │   ├── MergeDuplicatesActivity.kt # Duplicate card detection & merging
 │   ├── BusinessCardViewModel.kt   # Central ViewModel for contact operations
-│   ├── BusinessCardAdapter.kt  # RecyclerView adapter for contacts
+│   ├── BusinessCardAdapter.kt  # RecyclerView adapter for contacts with card thumbnails & pill badges
 │   ├── BusinessCardWidget.kt   # App Widget implementation
 │   └── ImageViewerActivity.kt  # Fullscreen card photo viewer
 └── util/                       # Helpers
+    ├── BackupManager.kt        # ZIP v3 backup/restore, vCard/CSV import & CSV export utilities
     ├── CsvUtils.kt             # CSV import / export utilities
     └── VCardUtils.kt           # vCard export utilities
 ```
@@ -74,11 +77,13 @@ app/src/main/java/com/businesscard/scanner/
 
 ## 4. Key Components & Concepts
 
-### On-Device AI Parsing (`GeminiContactParser.kt`)
-- Uses `com.google.mlkit:genai-prompt` to interface with Gemini Nano via AICore.
+### On-Device AI Parsing (`GeminiContactParser.kt`, `OcrHelper.kt`, `TextParser.kt`)
+- Uses `com.google.mlkit:genai-prompt` to interface with Gemini Nano via AICore (`maxOutputTokens = 512`).
 - Uses `@Generable` annotated `GenerableParsedContact` data class for typed schema enforcement.
+- `OcrHelper.recognizeFileWithLayout()` applies EXIF orientation correction, adaptive dual-pass contrast OCR, and annotates large-font lines with `[LARGE]` layout hints for Gemini Nano while keeping clean plain text for database storage.
+- `TextParser.sanitizeAndMerge()` validates Gemini Nano output against raw OCR text (rejecting hallucinated phone/email values, FAX numbers, misclassified company/department names, invalid furigana, and bare email-domain websites) and complements missing fields with enhanced rule-based parsing (Japanese mobile `090/080/070`, FAX exclusion, Japanese titles & corporate indicators, multi-line Japanese addresses).
 - Must verify `isStructuredOutputFeatureAvailable()` and `isAvailable()` before invoking `generateContent()`.
-- Warmed up and downloaded as needed without blocking UI.
+- Warmed up and downloaded as needed without blocking UI; status and manual model preparation are also accessible in `SettingsActivity`.
 - Fallback: If Gemini Nano is unavailable on the device, the app seamlessly falls back to `TextParser.kt` (regex/heuristics).
 
 ### Scanning & Camera Features (`ScanActivity.kt`)
@@ -86,7 +91,7 @@ app/src/main/java/com/businesscard/scanner/
 - **System Camera Integration:** Supports launching external system camera app (`MediaStore.ACTION_IMAGE_CAPTURE`) for device-native camera processing.
 - **Automatic Card Cropping:** Automatically detects text bounding box union to crop out surrounding background desk/surroundings, saving neatly framed card images.
 - **Continuous Batch Scan & Sequential Queue:** Non-blocking continuous capture mode backed by a background FIFO `Channel` queue (`ScanActivity`) that performs smart adaptive OCR + Gemini Nano extraction strictly one card at a time in order, draining and waiting for all queued images before opening the batch review screen.
-- **Smart Adaptive Dual-Pass OCR (`OcrHelper.kt`)**: Combines high-res raw image recognition with conditional gamma correction and edge sharpening for glare/shadow recovery without speed penalty for normal cards.
+- **Smart Adaptive Dual-Pass OCR (`OcrHelper.kt`)**: Combines high-res raw image recognition with conditional gamma correction and edge sharpening for glare/shadow recovery without speed penalty for normal cards. Captured images remain available for manual review when OCR returns no text or fails.
 - **Extracted Details Preview:** Instantly renders a card preview panel showing classified details (Name, Company, Title, Phone, Email, Address) upon scan.
 
 ### Offline Storage & Privacy
@@ -95,7 +100,8 @@ app/src/main/java/com/businesscard/scanner/
 - **Rescan from Stored Images:** Allows re-parsing already-loaded / stored business card images (`frontImagePath` / `backImagePath`) via `BusinessCardViewModel` from both `ContactDetailActivity` and `EditContactActivity` to update contact details while preserving user notes, manual tags, and interaction logs.
 - **Batch Audit & Re-parse Cards:** Allows users to trigger an automatic audit and batch re-parse of registered cards using the latest OCR & AI algorithms (`BusinessCardViewModel.batchReparseCards`), updating contact details while strictly preserving user notes, manual tags, and interaction history.
 - **Handwritten Notes & Date Extraction:** Automatically detects handwritten notes, marginalia, and dates on business cards during parsing (`GeminiContactParser` & `TextParser`), populating contact notes and automatically inserting an initial `InteractionLog` entry upon saving.
-- **Backups:** Full ZIP backups bundle the SQLite DB entries, original card photos, and raw OCR text.
+- **Backups:** Version 3 ZIP backups include contact fields, phonetic names, interaction logs, original card photos, and raw OCR text. Older backups remain readable. Restore uses unique image filenames and a database transaction; failed restores remove newly created images. Duplicate contacts are skipped, including their associated logs.
+- **Deletion and merging:** Swipe deletion is committed after the Undo window; duplicate merging moves interaction logs to the surviving contact in the same database transaction.
 
 ---
 

@@ -2,10 +2,10 @@ package com.businesscard.scanner.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -17,9 +17,8 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.businesscard.scanner.R
 import com.businesscard.scanner.data.BusinessCard
 import com.businesscard.scanner.databinding.ActivityEditContactBinding
-import com.businesscard.scanner.ocr.OcrHelper
-import com.businesscard.scanner.ocr.TextParser
 import com.businesscard.scanner.ocr.GeminiContactParser
+import com.businesscard.scanner.ocr.OcrHelper
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -97,12 +96,8 @@ class EditContactActivity : AppCompatActivity() {
                 binding.cardBackContainer.visibility = View.GONE
             }
 
-            if (intent.getBooleanExtra(EXTRA_AUTO_RESCAN, false)) {
-                binding.btnRescan.performClick()
-            }
-
-            // Hide rescan button if no images were stored
             val hasImages = card.frontImagePath.isNotBlank() || card.backImagePath.isNotBlank()
+            binding.labelCardImages.visibility = if (hasImages) View.VISIBLE else View.GONE
             binding.btnRescan.visibility = if (hasImages) View.VISIBLE else View.GONE
 
             binding.btnRescan.setOnClickListener {
@@ -130,21 +125,25 @@ class EditContactActivity : AppCompatActivity() {
                 }
             }
 
+            if (intent.getBooleanExtra(EXTRA_AUTO_RESCAN, false)) {
+                binding.btnRescan.performClick()
+            }
+
             binding.btnDictateNotes.setOnClickListener { startSpeechRecognition() }
 
             binding.btnSave.setOnClickListener {
                 val updated = card.copy(
-                    personName  = binding.editPersonName.text.toString().trim(),
+                    personName = binding.editPersonName.text.toString().trim(),
                     phoneticName = binding.editPhoneticName.text.toString().trim(),
                     companyName = binding.editCompanyName.text.toString().trim(),
-                    jobTitle    = binding.editJobTitle.text.toString().trim(),
-                    phone       = binding.editPhone.text.toString().trim(),
-                    mobile      = binding.editMobile.text.toString().trim(),
-                    email       = binding.editEmail.text.toString().trim(),
-                    website     = binding.editWebsite.text.toString().trim(),
-                    address     = binding.editAddress.text.toString().trim(),
-                    notes       = binding.editNotes.text.toString().trim(),
-                    tags        = binding.editTags.text.toString().trim()
+                    jobTitle = binding.editJobTitle.text.toString().trim(),
+                    phone = binding.editPhone.text.toString().trim(),
+                    mobile = binding.editMobile.text.toString().trim(),
+                    email = binding.editEmail.text.toString().trim(),
+                    website = binding.editWebsite.text.toString().trim(),
+                    address = binding.editAddress.text.toString().trim(),
+                    notes = binding.editNotes.text.toString().trim(),
+                    tags = binding.editTags.text.toString().trim()
                 )
                 lifecycleScope.launch {
                     viewModel.updateNow(updated)
@@ -162,12 +161,22 @@ class EditContactActivity : AppCompatActivity() {
     }
 
     private fun setupTagChips(card: BusinessCard) {
+        binding.editTags.setText(card.tags)
         renderTagChips(card.tags)
         binding.chipAddTag.setOnClickListener {
-            val input = android.widget.EditText(this).apply { hint = getString(R.string.tag_name_hint) }
+            val density = resources.displayMetrics.density
+            val sidePad = (24 * density).toInt()
+            val topPad = (12 * density).toInt()
+            val input = android.widget.EditText(this).apply {
+                hint = getString(R.string.tag_name_hint)
+            }
+            val container = FrameLayout(this).apply {
+                setPadding(sidePad, topPad, sidePad, 0)
+                addView(input)
+            }
             AlertDialog.Builder(this)
                 .setTitle(R.string.add_tag_title)
-                .setView(input)
+                .setView(container)
                 .setPositiveButton(R.string.add) { _, _ ->
                     val newTag = input.text.toString().trim()
                     if (newTag.isNotBlank()) {

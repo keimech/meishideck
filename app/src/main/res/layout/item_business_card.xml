@@ -2,33 +2,53 @@
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.BusinessCard.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="8dp"
-    android:layout_marginVertical="6dp"
-    app:cardElevation="1dp"
-    app:strokeWidth="0dp"
-    app:cardCornerRadius="16dp"
-    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh">
+    android:layout_marginHorizontal="12dp"
+    android:layout_marginVertical="5dp"
+    app:checkedIconTint="?attr/colorPrimary">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="16dp"
-        android:gravity="center_vertical">
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="12dp">
 
-        <TextView
-            android:id="@+id/avatarText"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginEnd="16dp"
-            android:gravity="center"
-            android:textSize="18sp"
-            android:textColor="@android:color/white"
-            android:textStyle="bold"
-            android:background="@drawable/avatar_background" />
+        <!-- 左側サムネイル枠 (64dp x 42dp, 角丸 8dp) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/thumbnailContainer"
+            android:layout_width="64dp"
+            android:layout_height="42dp"
+            android:layout_marginEnd="14dp"
+            app:cardBackgroundColor="@color/avatar_bg"
+            app:cardCornerRadius="8dp"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
 
+            <ImageView
+                android:id="@+id/imageCardThumb"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/card_image_desc"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/avatarText"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/avatar_background"
+                android:gravity="center"
+                android:textColor="@color/avatar_text"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- 右側テキスト情報 -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -39,105 +59,67 @@
                 android:id="@+id/textName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:textAppearance="?attr/textAppearanceTitleMedium"
                 android:textColor="?attr/colorOnSurface"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/textCompany"
+                android:id="@+id/textCompanyJob"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?attr/colorPrimary"
-                android:textStyle="bold"
-                android:layout_marginTop="2dp" />
-
-            <TextView
-                android:id="@+id/textJob"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:textAppearance="?attr/textAppearanceBodySmall"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginTop="6dp">
-
-                <TextView
-                    android:id="@+id/textPhone"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:textAppearance="?attr/textAppearanceLabelMedium" />
-
-                <TextView
-                    android:id="@+id/textEmail"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:textAppearance="?attr/textAppearanceLabelMedium"
-                    android:ellipsize="end"
-                    android:maxLines="1" />
-            </LinearLayout>
-
             <TextView
-                android:id="@+id/textDate"
+                android:id="@+id/textContact"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceLabelSmall"
-                android:layout_marginTop="2dp" />
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceLabelMedium"
+                android:textColor="?attr/colorPrimary" />
 
             <LinearLayout
+                android:id="@+id/badgeRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
                 android:orientation="horizontal"
-                android:layout_marginTop="6dp">
+                android:visibility="gone">
 
                 <TextView
                     android:id="@+id/badgeDuplicate"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_badge_duplicate"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
                     android:text="@string/badge_duplicate"
                     android:textAppearance="?attr/textAppearanceLabelSmall"
-                    android:textColor="@android:color/white"
-                    android:background="@color/badge_duplicate_bg"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:paddingTop="3dp"
-                    android:paddingBottom="3dp"
-                    android:layout_marginEnd="6dp"
+                    android:textColor="@color/badge_duplicate_text"
+                    android:textStyle="bold"
                     android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/badgeRescan"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/bg_badge_rescan"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
                     android:text="@string/badge_rescan"
                     android:textAppearance="?attr/textAppearanceLabelSmall"
-                    android:textColor="@android:color/white"
-                    android:background="@color/badge_rescan_bg"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:paddingTop="3dp"
-                    android:paddingBottom="3dp"
+                    android:textColor="@color/badge_rescan_text"
+                    android:textStyle="bold"
                     android:visibility="gone" />
-
             </LinearLayout>
         </LinearLayout>
-
-        <ImageButton
-            android:id="@+id/btnDelete"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_delete"
-            android:contentDescription="@string/delete"
-            android:padding="8dp"
-            android:minWidth="48dp"
-            android:minHeight="48dp"
-            app:tint="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

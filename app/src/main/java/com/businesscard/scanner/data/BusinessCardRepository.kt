@@ -42,6 +42,8 @@ class BusinessCardRepository(
 
     fun getLogsForCard(cardId: Long): LiveData<List<InteractionLog>> = logDao.getLogsForCard(cardId)
 
+    suspend fun getAllLogs() = logDao.getAllLogs()
+
     suspend fun insertLog(log: InteractionLog): Long = logDao.insert(log)
 
     suspend fun deleteLog(log: InteractionLog) = logDao.delete(log)

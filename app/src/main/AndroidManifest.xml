@@ -52,6 +52,7 @@
             android:launchMode="singleTop" />
         <activity android:name=".ui.MeetingRecorderActivity" android:exported="false" />
         <activity android:name=".ui.ReviewContactsActivity" android:exported="false" />
+        <activity android:name=".ui.SettingsActivity" android:exported="false" />
 
         <receiver android:name=".ui.ReminderReceiver" android:exported="false" />
 

@@ -10,10 +10,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -57,6 +61,7 @@ class ContactDetailActivity : AppCompatActivity() {
     private lateinit var binding: ActivityContactDetailBinding
     private val viewModel: BusinessCardViewModel by viewModels()
     private var card: BusinessCard? = null
+    private var showingBackSide: Boolean = false
 
     private val requestNotificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -86,17 +91,28 @@ class ContactDetailActivity : AppCompatActivity() {
             displayLogs(logs)
         }
 
+        binding.toggleCardSide.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (isChecked) {
+                showingBackSide = (checkedId == R.id.btnSideBack)
+                card?.let { updateHeroCardImage(it) }
+            }
+        }
+
         binding.btnAddInteraction.setOnClickListener { showAddInteractionDialog() }
         binding.btnSetReminder.setOnClickListener { card?.let { checkAndShowReminderPicker(it) } }
         binding.btnRecordMeeting.setOnClickListener { checkAndOpenMeetingRecorder() }
-        binding.btnToggleParseDebug.setOnClickListener {
-            val expanded = binding.textParseDebug.visibility == View.VISIBLE
+
+        // 生 OCR・デバッグのアコーディオン開閉
+        binding.btnToggleRawOcr.setOnClickListener {
+            val expanded = binding.rawOcrContentContainer.visibility == View.VISIBLE
             if (!expanded) {
-                card?.let { binding.textParseDebug.text = TextParser.debugParse(it.rawTextFront, it.rawTextBack) }
+                card?.let {
+                    binding.textParseDebug.text = TextParser.debugParse(it.rawTextFront, it.rawTextBack)
+                }
             }
-            binding.textParseDebug.visibility = if (expanded) View.GONE else View.VISIBLE
-            binding.btnToggleParseDebug.text = getString(
-                if (expanded) R.string.parser_debug_show else R.string.parser_debug_hide
+            binding.rawOcrContentContainer.visibility = if (expanded) View.GONE else View.VISIBLE
+            binding.btnToggleRawOcr.text = getString(
+                if (expanded) R.string.raw_ocr_toggle_show else R.string.raw_ocr_toggle_hide
             )
         }
     }
@@ -117,14 +133,79 @@ class ContactDetailActivity : AppCompatActivity() {
     private fun displayCard(card: BusinessCard) {
         supportActionBar?.title = card.personName.ifBlank { getString(R.string.contact_details) }
 
-        if (card.phoneticName.isNotBlank()) {
-            binding.textPersonName.text = "%s (%s)".format(card.personName, card.phoneticName)
+        // ヒーロー名刺カード領域
+        val hasFront = card.frontImagePath.isNotBlank()
+        val hasBack = card.backImagePath.isNotBlank()
+        if (hasFront || hasBack) {
+            binding.heroCardContainer.visibility = View.VISIBLE
+            if (hasFront && hasBack) {
+                binding.toggleCardSideContainer.visibility = View.VISIBLE
+                val targetId = if (showingBackSide) R.id.btnSideBack else R.id.btnSideFront
+                if (binding.toggleCardSide.checkedButtonId != targetId) {
+                    binding.toggleCardSide.check(targetId)
+                }
+            } else {
+                binding.toggleCardSideContainer.visibility = View.GONE
+                showingBackSide = !hasFront
+            }
+            updateHeroCardImage(card)
         } else {
-            binding.textPersonName.text = card.personName.ifBlank { getString(R.string.fallback_unknown_name) }
+            binding.heroCardContainer.visibility = View.GONE
         }
-        binding.textCompanyName.text = card.companyName.ifBlank { "—" }
-        binding.textJobTitle.text = card.jobTitle.ifBlank { "—" }
 
+        // プロフィール表示（ふりがなを分離）
+        binding.textPersonName.text = card.personName.ifBlank { getString(R.string.fallback_unknown_name) }
+        if (card.phoneticName.isNotBlank()) {
+            binding.textPhoneticName.text = card.phoneticName
+            binding.textPhoneticName.visibility = View.VISIBLE
+        } else {
+            binding.textPhoneticName.visibility = View.GONE
+        }
+        if (card.companyName.isNotBlank()) {
+            binding.textCompanyName.text = card.companyName
+            binding.textCompanyName.visibility = View.VISIBLE
+        } else {
+            binding.textCompanyName.visibility = View.GONE
+        }
+        if (card.jobTitle.isNotBlank()) {
+            binding.textJobTitle.text = card.jobTitle
+            binding.textJobTitle.visibility = View.VISIBLE
+        } else {
+            binding.textJobTitle.visibility = View.GONE
+        }
+
+        // クイックアクション（Call / Email / Map / Share）
+        val primaryPhone = card.phone.ifBlank { card.mobile }
+        val hasPhone = primaryPhone.isNotBlank()
+        setQuickActionEnabled(binding.quickActionCall, hasPhone)
+        binding.quickActionCall.setOnClickListener {
+            if (hasPhone) {
+                dialNumber(primaryPhone)
+            }
+        }
+
+        val hasEmail = card.email.isNotBlank()
+        setQuickActionEnabled(binding.quickActionEmail, hasEmail)
+        binding.quickActionEmail.setOnClickListener {
+            if (hasEmail) {
+                sendEmail(card.email)
+            }
+        }
+
+        val hasAddress = card.address.isNotBlank()
+        setQuickActionEnabled(binding.quickActionMap, hasAddress)
+        binding.quickActionMap.setOnClickListener {
+            if (hasAddress) {
+                openMap(card.address)
+            }
+        }
+
+        setQuickActionEnabled(binding.quickActionShare, true)
+        binding.quickActionShare.setOnClickListener {
+            shareVCard(card)
+        }
+
+        // 連絡先情報カード
         setField(binding.rowPhone, binding.textPhone, card.phone)
         setField(binding.rowMobile, binding.textMobile, card.mobile)
         setField(binding.rowEmail, binding.textEmail, card.email)
@@ -147,72 +228,88 @@ class ContactDetailActivity : AppCompatActivity() {
             binding.rowTags.visibility = View.GONE
         }
 
-        val imagePaths = ArrayList<String>()
-        if (card.frontImagePath.isNotBlank()) imagePaths.add(card.frontImagePath)
-        if (card.backImagePath.isNotBlank()) imagePaths.add(card.backImagePath)
+        val hasAnyContactInfo = card.phone.isNotBlank() ||
+            card.mobile.isNotBlank() ||
+            card.email.isNotBlank() ||
+            card.website.isNotBlank() ||
+            card.address.isNotBlank() ||
+            card.notes.isNotBlank() ||
+            tagList.isNotEmpty()
+        binding.cardContactInfo.visibility = if (hasAnyContactInfo) View.VISIBLE else View.GONE
 
-        if (card.frontImagePath.isNotBlank()) {
-            Glide.with(this).load(File(card.frontImagePath))
-                .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-                .into(binding.imageFront)
-            binding.cardFrontContainer.visibility = View.VISIBLE
-            binding.imageFront.setOnClickListener { openImageViewer(imagePaths, 0) }
-        } else {
-            binding.cardFrontContainer.visibility = View.GONE
-        }
-        if (card.backImagePath.isNotBlank()) {
-            Glide.with(this).load(File(card.backImagePath))
-                .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-                .into(binding.imageBack)
-            binding.cardBackContainer.visibility = View.VISIBLE
-            val backIndex = if (card.frontImagePath.isNotBlank()) 1 else 0
-            binding.imageBack.setOnClickListener { openImageViewer(imagePaths, backIndex) }
-        } else {
-            binding.cardBackContainer.visibility = View.GONE
-        }
+        // 各行全体をタップ可能にしてアクション起動
+        binding.rowPhone.setOnClickListener { dialNumber(card.phone) }
+        binding.rowMobile.setOnClickListener { dialNumber(card.mobile) }
+        binding.rowEmail.setOnClickListener { sendEmail(card.email) }
+        binding.rowWebsite.setOnClickListener { openWebsite(card.website) }
+        binding.rowAddress.setOnClickListener { openMap(card.address) }
 
-        // Tap-to-act: each field launches the appropriate system handler.
-        // Uri.fromParts prevents query-parameter injection in mailto: URIs.
-        // startActivity is guarded against ActivityNotFoundException on devices without a handler.
-        binding.textPhone.setOnClickListener {
-            safeLaunch(Intent(Intent.ACTION_DIAL,
-                Uri.parse("tel:${VCardUtils.dialable(card.phone.lines().firstOrNull { it.isNotBlank() }.orEmpty())}")))
-        }
-        binding.textMobile.setOnClickListener {
-            safeLaunch(Intent(Intent.ACTION_DIAL,
-                Uri.parse("tel:${VCardUtils.dialable(card.mobile.lines().firstOrNull { it.isNotBlank() }.orEmpty())}")))
-        }
-        binding.textEmail.setOnClickListener {
-            safeLaunch(Intent(Intent.ACTION_SENDTO,
-                Uri.fromParts("mailto", card.email, null)))
-        }
-        binding.textWebsite.setOnClickListener {
-            val raw = card.website
-            val url = if (raw.startsWith("https://") || raw.startsWith("http://")) raw
-                      else "https://$raw"
-            val parsed = Uri.parse(url)
-            val scheme = parsed.scheme ?: ""
-            if (scheme != "http" && scheme != "https") return@setOnClickListener
-            safeLaunch(Intent(Intent.ACTION_VIEW, parsed))
-        }
-        binding.textAddress.setOnClickListener {
-            safeLaunch(Intent(Intent.ACTION_VIEW,
-                Uri.parse("geo:0,0?q=${Uri.encode(card.address)}")))
-        }
-
-        // Fix: also reset to GONE when there is no OCR text, to avoid stale content
-        // being visible after navigating from a card that did have OCR data.
+        // 生 OCR & パーサーデバッグ（デフォルト折りたたみ）
         if (card.rawTextFront.isNotBlank() || card.rawTextBack.isNotBlank()) {
             binding.textRawOcr.text = buildString {
                 if (card.rawTextFront.isNotBlank()) append("--- Front ---\n${card.rawTextFront}\n\n")
                 if (card.rawTextBack.isNotBlank()) append("--- Back ---\n${card.rawTextBack}")
             }
-            binding.rawOcrSection.visibility = View.VISIBLE
-            binding.parseDebugSection.visibility = View.VISIBLE
+            if (binding.rawOcrContentContainer.visibility == View.VISIBLE) {
+                binding.textParseDebug.text = TextParser.debugParse(card.rawTextFront, card.rawTextBack)
+            }
+            binding.rawOcrAccordionCard.visibility = View.VISIBLE
         } else {
-            binding.rawOcrSection.visibility = View.GONE
-            binding.parseDebugSection.visibility = View.GONE
+            binding.rawOcrContentContainer.visibility = View.GONE
+            binding.btnToggleRawOcr.text = getString(R.string.raw_ocr_toggle_show)
+            binding.rawOcrAccordionCard.visibility = View.GONE
         }
+    }
+
+    private fun updateHeroCardImage(card: BusinessCard) {
+        val imagePaths = ArrayList<String>()
+        if (card.frontImagePath.isNotBlank()) imagePaths.add(card.frontImagePath)
+        if (card.backImagePath.isNotBlank()) imagePaths.add(card.backImagePath)
+        if (imagePaths.isEmpty()) return
+
+        val showBack = showingBackSide && card.backImagePath.isNotBlank()
+        val activePath = if (showBack) card.backImagePath else card.frontImagePath
+        val activeIndex = if (showBack && card.frontImagePath.isNotBlank()) 1 else 0
+
+        Glide.with(this)
+            .load(File(activePath))
+            .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+            .into(binding.imageHeroCard)
+
+        binding.imageHeroCard.contentDescription = getString(
+            if (showBack) R.string.back_image_tap else R.string.front_image_tap
+        )
+        binding.imageHeroCard.setOnClickListener {
+            openImageViewer(imagePaths, activeIndex)
+        }
+    }
+
+    private fun setQuickActionEnabled(view: View, enabled: Boolean) {
+        view.isEnabled = enabled
+        view.isClickable = enabled
+        view.alpha = if (enabled) 1.0f else 0.4f
+    }
+
+    private fun dialNumber(rawPhone: String) {
+        val dialable = VCardUtils.dialable(rawPhone.lines().firstOrNull { it.isNotBlank() }.orEmpty())
+        safeLaunch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialable")))
+    }
+
+    private fun sendEmail(email: String) {
+        // Uri.fromParts prevents query-parameter injection in mailto: URIs.
+        safeLaunch(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", email, null)))
+    }
+
+    private fun openWebsite(raw: String) {
+        val url = if (raw.startsWith("https://") || raw.startsWith("http://")) raw else "https://$raw"
+        val parsed = Uri.parse(url)
+        val scheme = parsed.scheme ?: ""
+        if (scheme != "http" && scheme != "https") return
+        safeLaunch(Intent(Intent.ACTION_VIEW, parsed))
+    }
+
+    private fun openMap(address: String) {
+        safeLaunch(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(address)}")))
     }
 
     private fun safeLaunch(intent: Intent) {
@@ -227,29 +324,125 @@ class ContactDetailActivity : AppCompatActivity() {
         binding.logContainer.removeAllViews()
         if (logs.isEmpty()) {
             binding.textNoInteractions.visibility = View.VISIBLE
-        } else {
-            binding.textNoInteractions.visibility = View.GONE
-            val fmt = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
-            for (log in logs) {
-                val tv = TextView(this).apply {
-                    text = buildString {
-                        append("${log.type}  •  ${fmt.format(Date(log.timestamp))}")
-                        if (log.note.isNotBlank()) append("\n${log.note}")
-                    }
-                    textSize = 14f
-                    val pad = (8 * resources.displayMetrics.density).toInt()
-                    setPadding(0, pad, 0, pad)
-                    setOnLongClickListener {
-                        AlertDialog.Builder(this@ContactDetailActivity)
-                            .setTitle(R.string.delete_interaction_title)
-                            .setPositiveButton(R.string.delete) { _, _ -> viewModel.deleteLog(log) }
-                            .setNegativeButton(R.string.cancel, null)
-                            .show()
-                        true
-                    }
+            return
+        }
+
+        binding.textNoInteractions.visibility = View.GONE
+        val fmt = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+        val density = resources.displayMetrics.density
+        val primaryColor = ContextCompat.getColor(this, R.color.m3_primary)
+        val onSurfaceColor = ContextCompat.getColor(this, R.color.m3_on_surface)
+        val onSurfaceVariantColor = ContextCompat.getColor(this, R.color.m3_on_surface_variant)
+        val outlineColor = ContextCompat.getColor(this, R.color.m3_outline_variant)
+
+        val selectableBg = TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, selectableBg, true)
+
+        logs.forEachIndexed { index, log ->
+            val isLast = index == logs.lastIndex
+
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                isBaselineAligned = false
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                setBackgroundResource(selectableBg.resourceId)
+                setOnLongClickListener {
+                    AlertDialog.Builder(this@ContactDetailActivity)
+                        .setTitle(R.string.delete_interaction_title)
+                        .setPositiveButton(R.string.delete) { _, _ -> viewModel.deleteLog(log) }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                    true
                 }
-                binding.logContainer.addView(tv)
             }
+
+            // タイムラインインジケーター（ドット＋縦ライン）
+            val timelineColumn = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    (20 * density).toInt(),
+                    LinearLayout.LayoutParams.MATCH_PARENT
+                )
+            }
+
+            val dot = View(this).apply {
+                val dotSize = (8 * density).toInt()
+                layoutParams = LinearLayout.LayoutParams(dotSize, dotSize).apply {
+                    topMargin = (6 * density).toInt()
+                }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(primaryColor)
+                }
+            }
+            timelineColumn.addView(dot)
+
+            if (!isLast) {
+                val line = View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        (2 * density).toInt(),
+                        0,
+                        1f
+                    ).apply {
+                        topMargin = (4 * density).toInt()
+                    }
+                    setBackgroundColor(outlineColor)
+                }
+                timelineColumn.addView(line)
+            }
+
+            // 履歴テキスト本体
+            val contentColumn = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                ).apply {
+                    marginStart = (10 * density).toInt()
+                    bottomMargin = if (isLast) 0 else (14 * density).toInt()
+                }
+            }
+
+            val headerLine = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+
+            val typeText = TextView(this).apply {
+                text = log.type
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(primaryColor)
+            }
+
+            val dateText = TextView(this).apply {
+                text = "  •  ${fmt.format(Date(log.timestamp))}"
+                textSize = 12f
+                setTextColor(onSurfaceVariantColor)
+            }
+
+            headerLine.addView(typeText)
+            headerLine.addView(dateText)
+            contentColumn.addView(headerLine)
+
+            if (log.note.isNotBlank()) {
+                val noteText = TextView(this).apply {
+                    text = log.note
+                    textSize = 14f
+                    setTextColor(onSurfaceColor)
+                    setPadding(0, (3 * density).toInt(), 0, 0)
+                }
+                contentColumn.addView(noteText)
+            }
+
+            row.addView(timelineColumn)
+            row.addView(contentColumn)
+            binding.logContainer.addView(row)
         }
     }
 

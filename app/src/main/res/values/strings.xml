@@ -244,6 +244,48 @@
 
     <!-- Camera DoF & Zoom -->
     <string name="zoom_1x">1.0x</string>
-    <string name="zoom_2x">2.0x (端のぼけ防止)</string>
+    <string name="zoom_2x">2.0x</string>
     <string name="camera_dof_tip">ヒント: 端の文字がぼけるときは少し離して 2.0x ズームをご利用ください</string>
+
+    <!-- UI Refresh & Settings -->
+    <string name="action_settings">Settings</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_ai">On-Device AI &amp; OCR</string>
+    <string name="settings_section_data">Data Management</string>
+    <string name="settings_section_about">About &amp; Privacy</string>
+    <string name="settings_ai_status_label">Gemini Nano Status</string>
+    <string name="settings_ai_checking">Checking device support…</string>
+    <string name="settings_ai_available">Available (On-Device Ready)</string>
+    <string name="settings_ai_downloadable">Downloadable (Tap to prepare)</string>
+    <string name="settings_ai_downloading">Downloading model…</string>
+    <string name="settings_ai_unavailable">Unavailable (Using enhanced rule parser)</string>
+    <string name="settings_ai_prepare">Prepare AI Model</string>
+    <string name="settings_privacy_summary">100% offline. No internet permission, no cloud uploads, no tracking. All cards and AI parsing stay strictly on your device.</string>
+    <string name="settings_export_csv">Export CSV</string>
+    <string name="settings_backup_zip">Backup Archive (ZIP)</string>
+    <string name="settings_restore_backup">Restore from Backup</string>
+    <string name="settings_about_dialog">About &amp; Open Source Licenses</string>
+
+    <!-- Main & Empty State -->
+    <string name="empty_title">No Business Cards Yet</string>
+    <string name="empty_subtitle">Scan a business card with your camera or import from gallery to organize contacts privately on-device.</string>
+    <string name="btn_scan_first">Scan Your First Card</string>
+    <string name="fab_scan_label">Scan</string>
+    <string name="clear_search">Clear search</string>
+
+    <!-- Contact Detail & Edit Sections -->
+    <string name="quick_call">Call</string>
+    <string name="quick_email">Email</string>
+    <string name="quick_map">Map</string>
+    <string name="quick_share">Share</string>
+    <string name="section_basic_info">Basic Information</string>
+    <string name="section_contact_info">Contact Details</string>
+    <string name="section_notes_tags">Notes &amp; Tags</string>
+    <string name="section_card_images">Card Images</string>
+    <string name="raw_ocr_toggle_show">▶ Raw OCR &amp; Debug</string>
+    <string name="raw_ocr_toggle_hide">▼ Raw OCR &amp; Debug</string>
+    <string name="card_side_front">Front</string>
+    <string name="card_side_back">Back</string>
+    <string name="scan_done_count">Review (%d)</string>
 </resources>

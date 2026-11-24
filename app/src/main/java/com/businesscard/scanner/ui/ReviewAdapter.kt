@@ -75,7 +75,11 @@ class ReviewAdapter(
         )
 
         // Images
-        if (item.frontImagePath.isNotBlank()) {
+        val hasFront = item.frontImagePath.isNotBlank()
+        val hasBack = item.backImagePath.isNotBlank()
+        binding.cardReviewImages.visibility = if (hasFront || hasBack) View.VISIBLE else View.GONE
+
+        if (hasFront) {
             binding.ivReviewFrontImage.visibility = View.VISIBLE
             Glide.with(binding.ivReviewFrontImage.context)
                 .load(File(item.frontImagePath))
@@ -85,7 +89,7 @@ class ReviewAdapter(
             binding.ivReviewFrontImage.visibility = View.GONE
         }
 
-        if (item.backImagePath.isNotBlank()) {
+        if (hasBack) {
             binding.ivReviewBackImage.visibility = View.VISIBLE
             Glide.with(binding.ivReviewBackImage.context)
                 .load(File(item.backImagePath))

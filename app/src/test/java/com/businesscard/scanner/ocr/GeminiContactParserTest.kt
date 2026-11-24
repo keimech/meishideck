@@ -2,6 +2,7 @@ package com.businesscard.scanner.ocr
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,5 +52,35 @@ class GeminiContactParserTest {
         assertNotNull(result)
         assertEquals("John Smith", result.personName)
         assertEquals("john@acme.com", result.email)
+    }
+
+    @Test
+    fun `parseSmart falls back safely with annotatedFrontText and omits LARGE marker`() = runBlocking {
+        val parser = GeminiContactParser()
+        val frontPlain = "山田 太郎\n株式会社サンプル\n代表取締役\ntaro@example.com"
+        val frontAnnotated = "${OcrHelper.LARGE_PREFIX}山田 太郎\n${OcrHelper.LARGE_PREFIX}株式会社サンプル\n代表取締役\ntaro@example.com"
+
+        val result = TextParser.parseSmart(
+            frontText = frontPlain,
+            geminiParser = parser,
+            annotatedFrontText = frontAnnotated
+        )
+
+        assertEquals("山田 太郎", result.personName)
+        assertEquals("株式会社サンプル", result.companyName)
+        assertEquals("代表取締役", result.jobTitle)
+        assertEquals("taro@example.com", result.email)
+        assertFalse(result.personName.contains("[LARGE]"))
+        assertFalse(result.companyName.contains("[LARGE]"))
+        assertFalse(result.jobTitle.contains("[LARGE]"))
+        assertFalse(result.email.contains("[LARGE]"))
+        assertFalse(result.address.contains("[LARGE]"))
+    }
+
+    @Test
+    fun `OcrResult default values are empty`() {
+        val ocrResult = OcrResult()
+        assertEquals("", ocrResult.plainText)
+        assertEquals("", ocrResult.layoutAnnotatedText)
     }
 }

@@ -21,12 +21,24 @@ object TextParser {
 
     // Matches phone numbers with optional country code, parentheses, separators
     private val PHONE_PATTERN = Pattern.compile(
-        """(?:(?:\+|00)\d{1,3}[\s\-.])?(?:\(?\d{2,4}\)?[\s\-.])\d{3,4}[\s\-.]?\d{3,4}(?:[\s\-.]?\d{1,4})?"""
+        """(?:(?:\+|00)\d{1,3}[\s\-.])?(?:\(?\d{2,4}\)?[\s\-.])\d{2,4}[\s\-.]?\d{3,4}(?:[\s\-.]?\d{1,4})?"""
     )
 
-    // Label prefixes like "T:", "M:", "Ph:", "Mobile:", "Tel:", "F:" before a number
+    // FAX ラベル付きの番号を電話番号抽出より先に除外するためのパターン
+    private val FAX_LABEL_PATTERN = Pattern.compile(
+        """(?:^|(?<=[\s/・|]))(?:fax|facsimile|f|ファックス|ファクス)\s*[:：.\-]?\s*[\d\s\-()+.]{7,}""",
+        Pattern.CASE_INSENSITIVE or Pattern.MULTILINE
+    )
+
+    // 携帯ラベル付き番号（M:, Mobile:, 携帯: など）
+    private val MOBILE_LABEL_PATTERN = Pattern.compile(
+        """(?:^|(?<=[\s/・|]))(?:m|mob|mobile|cell|携帯|携帯電話)\s*[:：.\-]\s*([\d\s\-()+.]{7,})""",
+        Pattern.CASE_INSENSITIVE or Pattern.MULTILINE
+    )
+
+    // 固定・代表・直通電話ラベル付き番号（FAX は除外済み）
     private val PHONE_LABEL_PATTERN = Pattern.compile(
-        """(?:^|(?<=\s))(?:t|m|f|tel|mob|mobile|ph|phone|fax|direct|office)\s*[:\-]\s*([\d\s\-()+.]{7,})""",
+        """(?:^|(?<=[\s/・|]))(?:t|tel|ph|phone|direct|office|代表|直通|電話)\s*[:：.\-]\s*([\d\s\-()+.]{7,})""",
         Pattern.CASE_INSENSITIVE or Pattern.MULTILINE
     )
 
@@ -37,11 +49,21 @@ object TextParser {
     )
 
     private val JOB_TITLE_KEYWORDS = listOf(
-        "ceo", "cto", "cfo", "coo", "director", "manager", "engineer", "developer",
+        // English
+        "ceo", "cto", "cfo", "coo", "cio", "cmo", "director", "manager", "engineer", "developer",
         "designer", "analyst", "consultant", "president", "founder", "owner",
         "sales", "marketing", "account", "executive", "officer", "head of",
         "senior", "junior", "lead", "principal", "associate", "coordinator",
-        "specialist", "representative", "advisor", "partner", "vice president", "vp"
+        "specialist", "representative", "advisor", "partner", "vice president", "vp",
+        "architect", "producer", "editor", "professor", "researcher",
+        // Japanese
+        "代表取締役", "取締役", "執行役員", "監査役", "社長", "副社長", "専務", "常務",
+        "会長", "相談役", "顧問", "本部長", "事業部長", "部長", "次長", "課長", "係長",
+        "主任", "室長", "所長", "支店長", "工場長", "店長", "院長", "理事長", "理事",
+        "マネージャー", "マネジャー", "リーダー", "ディレクター", "プロデューサー",
+        "エンジニア", "デザイナー", "コンサルタント", "アナリスト", "アーキテクト",
+        "弁護士", "税理士", "公認会計士", "司法書士", "行政書士", "社会保険労務士",
+        "医師", "歯科医師", "薬剤師", "教授", "准教授", "講師", "研究員"
     )
 
     private val COMPANY_INDICATORS = listOf(
@@ -52,7 +74,11 @@ object TextParser {
         // Chinese (Simplified & Traditional)
         "有限公司", "股份有限公司", "集团", "企业", "贸易", "科技",
         // Japanese
-        "株式会社", "有限会社", "合同会社", "合資会社"
+        "株式会社", "有限会社", "合同会社", "合資会社", "合名会社",
+        "一般社団法人", "一般財団法人", "公益社団法人", "公益財団法人",
+        "特定非営利活動法人", "npo法人", "医療法人", "学校法人", "社会福祉法人",
+        "独立行政法人", "国立研究開発法人", "法律事務所", "会計事務所", "税理士法人",
+        "監査法人", "大学", "研究所", "協会", "機構", "ホールディングス"
     )
 
     /** Returns a human-readable breakdown of how each piece of the raw OCR text was classified. */
@@ -90,8 +116,8 @@ object TextParser {
         val skipLines = (setOf(email, website, jobTitle, address) + allPhones).filter { it.isNotBlank() }
         val candidates = lines.filter { line ->
             skipLines.none { line.contains(it, ignoreCase = true) } &&
-            !line.matches(DIGIT_RUN_PATTERN) &&
-            line.length in 2..60
+                !line.matches(DIGIT_RUN_PATTERN) &&
+                line.length in 2..60
         }
         sb.appendLine("Name/company candidates (${candidates.size}):")
         if (candidates.isEmpty()) sb.appendLine("  (all lines were skipped)")
@@ -103,34 +129,160 @@ object TextParser {
     }
 
     /**
-     * Smart parsing method that attempts Gemini Nano AI extraction first, and
-     * falls back to rule-based [parse] if Gemini Nano is unavailable or fails.
+     * Gemini Nano による構造化抽出を優先しつつ、ハルシネーションや誤分類を
+     * [sanitizeAndMerge] で検証し、ルールベース抽出と相互補完して返す。
      */
     suspend fun parseSmart(
         frontText: String,
         backText: String = "",
-        geminiParser: GeminiContactParser? = null
+        geminiParser: GeminiContactParser? = null,
+        annotatedFrontText: String = "",
+        annotatedBackText: String = ""
     ): ParsedContact {
+        val fallback = parse(frontText, backText)
         if (geminiParser != null) {
-            val aiResult = geminiParser.parseWithGemini(frontText, backText)
-            if (aiResult != null && (aiResult.personName.isNotBlank() || aiResult.companyName.isNotBlank())) {
-                val fallback = parse(frontText, backText)
-                return ParsedContact(
-                    personName = aiResult.personName.ifBlank { fallback.personName },
-                    phoneticName = aiResult.phoneticName.ifBlank { fallback.phoneticName },
-                    companyName = aiResult.companyName.ifBlank { fallback.companyName },
-                    jobTitle = aiResult.jobTitle.ifBlank { fallback.jobTitle },
-                    phone = aiResult.phone.ifBlank { fallback.phone },
-                    mobile = aiResult.mobile.ifBlank { fallback.mobile },
-                    email = aiResult.email.ifBlank { fallback.email },
-                    website = aiResult.website.ifBlank { fallback.website },
-                    address = aiResult.address.ifBlank { fallback.address },
-                    handwrittenNote = aiResult.handwrittenNote.ifBlank { fallback.handwrittenNote },
-                    handwrittenDate = aiResult.handwrittenDate.ifBlank { fallback.handwrittenDate }
-                )
+            val aiResult = geminiParser.parseWithGemini(
+                frontText = frontText,
+                backText = backText,
+                annotatedFrontText = annotatedFrontText,
+                annotatedBackText = annotatedBackText
+            )
+            if (aiResult != null) {
+                return sanitizeAndMerge(aiResult, fallback, "$frontText\n$backText")
             }
         }
-        return parse(frontText, backText)
+        return fallback
+    }
+
+    /**
+     * AI 出力の妥当性を OCR 原文・ルール抽出結果と突き合わせて検証・正規化し、
+     * 欠落項目をフォールバック結果で補完する。
+     */
+    internal fun sanitizeAndMerge(
+        ai: ParsedContact,
+        fallback: ParsedContact,
+        rawText: String
+    ): ParsedContact {
+        val rawDigits = rawText.filter { it.isDigit() }
+        val faxDigitsSet = extractFaxDigits(rawText)
+
+        // 1. メールアドレス（OCR 原文に実在するか検証）
+        val validEmail = ai.email.trim().takeIf { candidate ->
+            candidate.isNotBlank() &&
+                EMAIL_PATTERN.matcher(candidate).matches() &&
+                rawText.contains(candidate, ignoreCase = true)
+        } ?: fallback.email
+
+        // 2. 電話番号・携帯番号（ハルシネーション除外・FAX 除外・日本携帯の再分類）
+        val aiPhoneClean = sanitizePhoneCandidate(ai.phone, rawDigits, faxDigitsSet)
+        val aiMobileClean = sanitizePhoneCandidate(ai.mobile, rawDigits, faxDigitsSet)
+
+        var resolvedPhone = aiPhoneClean
+        var resolvedMobile = aiMobileClean
+
+        // AI が携帯番号を phone に入れた場合は mobile へ移動
+        if (resolvedPhone.isNotBlank() && isMobile(resolvedPhone)) {
+            if (resolvedMobile.isBlank()) resolvedMobile = resolvedPhone
+            resolvedPhone = ""
+        }
+        if (resolvedPhone.isBlank()) resolvedPhone = fallback.phone
+        if (resolvedMobile.isBlank()) resolvedMobile = fallback.mobile
+
+        // 3. Web サイト（メールドメインの誤抽出を除外）
+        val emailDomain = validEmail.substringAfter("@", "").lowercase()
+        val validWebsite = ai.website.trim().takeIf { candidate ->
+            if (candidate.isBlank()) return@takeIf false
+            val lower = candidate.lowercase()
+            if (lower.contains("@")) return@takeIf false
+            if (emailDomain.isNotBlank() && lower == emailDomain && !lower.startsWith("www.") && !lower.contains("://")) {
+                return@takeIf false
+            }
+            true
+        } ?: fallback.website
+
+        // 4. 会社名・氏名（誤分類の検出）
+        val validCompany = ai.companyName.trim().takeIf { it.isNotBlank() && !it.contains("@") }
+            ?: fallback.companyName
+
+        val validPersonName = ai.personName.trim().takeIf { candidate ->
+            if (candidate.isBlank()) return@takeIf false
+            if (candidate.contains("@") || candidate.matches(DIGIT_RUN_PATTERN)) return@takeIf false
+            val lower = candidate.lowercase()
+            if (COMPANY_INDICATORS.any { lower.contains(it) }) return@takeIf false
+            if (validCompany.isNotBlank() && candidate.equals(validCompany, ignoreCase = true)) return@takeIf false
+            if (isPureDepartmentName(candidate)) return@takeIf false
+            true
+        } ?: fallback.personName
+
+        // 5. ふりがな（URL/メール/会社名/漢字を含む誤出力を除外しひらがな化）
+        val validPhonetic = ai.phoneticName.trim().let { candidate ->
+            val converted = CjkUtils.katakanaToHiragana(candidate)
+            val lower = converted.lowercase()
+            val hasKanji = converted.any { it.code in 0x4E00..0x9FFF }
+            val invalid = converted.isBlank() ||
+                hasKanji ||
+                lower.contains("@") ||
+                lower.contains("http") ||
+                lower.contains("www.") ||
+                COMPANY_INDICATORS.any { lower.contains(it) } ||
+                (validCompany.isNotBlank() && converted.equals(validCompany, ignoreCase = true))
+            if (invalid) fallback.phoneticName else converted
+        }
+
+        // 6. 役職・住所・手書きメモ・日付
+        val validJobTitle = ai.jobTitle.trim().takeIf {
+            it.isNotBlank() && !it.contains("@") && it != validPersonName && it != validCompany
+        } ?: fallback.jobTitle
+
+        val validAddress = ai.address.trim().ifBlank { fallback.address }
+        val validHandwrittenNote = ai.handwrittenNote.trim().ifBlank { fallback.handwrittenNote }
+        val validHandwrittenDate = ai.handwrittenDate.trim().ifBlank { fallback.handwrittenDate }
+
+        return ParsedContact(
+            personName = validPersonName,
+            phoneticName = validPhonetic,
+            companyName = validCompany,
+            jobTitle = validJobTitle,
+            phone = resolvedPhone,
+            mobile = resolvedMobile,
+            email = validEmail,
+            website = validWebsite,
+            address = validAddress,
+            handwrittenNote = validHandwrittenNote,
+            handwrittenDate = validHandwrittenDate
+        )
+    }
+
+    private fun extractFaxDigits(text: String): Set<String> {
+        val result = mutableSetOf<String>()
+        val matcher = FAX_LABEL_PATTERN.matcher(text)
+        while (matcher.find()) {
+            val digits = matcher.group().filter { it.isDigit() }
+            if (digits.length >= 7) result.add(digits)
+        }
+        return result
+    }
+
+    private fun sanitizePhoneCandidate(
+        candidate: String,
+        rawDigits: String,
+        faxDigitsSet: Set<String>
+    ): String {
+        val trimmed = trimToLastDigit(candidate.trim())
+        val digits = trimmed.filter { it.isDigit() }
+        if (!isValidPhoneDigitCount(digits.length)) return ""
+        if (faxDigitsSet.any { it == digits || it.endsWith(digits) || digits.endsWith(it) }) return ""
+        // OCR 原文に存在しない番号（ハルシネーション）を除外
+        if (rawDigits.isNotEmpty() && !rawDigits.contains(digits.takeLast(7))) return ""
+        return trimmed
+    }
+
+    private fun isPureDepartmentName(text: String): Boolean {
+        val trimmed = text.trim()
+        val lower = trimmed.lowercase()
+        return DEPARTMENT_INDICATORS.any { indicator ->
+            lower.endsWith(indicator) || lower == indicator
+        }
     }
 
     fun parse(frontText: String, backText: String = ""): ParsedContact {
@@ -146,7 +298,10 @@ object TextParser {
         val (personName, companyName) = extractNameAndCompany(lines, email, allPhones, website, jobTitle, address)
         val phoneticName = extractPhoneticName(lines, personName, companyName)
         val handwrittenDate = extractHandwrittenDate(lines)
-        val handwrittenNote = extractHandwrittenNote(lines, setOf(email, website, address, jobTitle, personName, companyName, phone, mobile))
+        val handwrittenNote = extractHandwrittenNote(
+            lines,
+            setOf(email, website, address, jobTitle, personName, companyName, phone, mobile)
+        )
 
         return ParsedContact(
             personName = personName,
@@ -168,34 +323,54 @@ object TextParser {
         return if (matcher.find()) matcher.group() else ""
     }
 
-    // Returns Pair(landlines, mobiles) — both as newline-joined strings
+    // Returns Pair(landlines, mobiles) — both as newline-joined strings (FAX excluded)
     private fun extractPhones(text: String): Pair<String, String> {
-        // Remove known business identifiers so their digit sequences aren't matched as phone numbers
-        val cleaned = stripBusinessIdentifiers(text)
-        val found = mutableListOf<String>()
+        val withoutIds = stripBusinessIdentifiers(text)
+        val cleaned = FAX_LABEL_PATTERN.matcher(withoutIds).replaceAll(" ")
 
-        // Labelled numbers first (T:, M:, Ph:, Mobile:, etc.)
+        val mobiles = mutableListOf<String>()
+        val landlines = mutableListOf<String>()
+
+        fun alreadyAdded(candidate: String): Boolean {
+            val digits = candidate.filter { it.isDigit() }
+            return (mobiles + landlines).any { existing ->
+                val ed = existing.filter { it.isDigit() }
+                ed == digits || ed.contains(digits) || digits.contains(ed)
+            }
+        }
+
+        // 1. 携帯ラベル付き番号を最優先で mobile へ
+        val mobileMatcher = MOBILE_LABEL_PATTERN.matcher(cleaned)
+        while (mobileMatcher.find()) {
+            val raw = mobileMatcher.group(1)?.trim() ?: continue
+            val candidate = trimToLastDigit(raw)
+            val digits = candidate.filter { it.isDigit() }
+            if (isValidPhoneDigitCount(digits.length) && !alreadyAdded(candidate)) {
+                mobiles.add(candidate)
+            }
+        }
+
+        // 2. 電話ラベル付き番号（番号プレフィックスが携帯なら mobile へ分類）
         val labelMatcher = PHONE_LABEL_PATTERN.matcher(cleaned)
         while (labelMatcher.find()) {
             val raw = labelMatcher.group(1)?.trim() ?: continue
             val candidate = trimToLastDigit(raw)
             val digits = candidate.filter { it.isDigit() }
-            if (isValidPhoneDigitCount(digits.length)) found.add(candidate)
-        }
-
-        // Unlabelled numbers
-        val matcher = PHONE_PATTERN.matcher(cleaned)
-        while (matcher.find()) {
-            val candidate = matcher.group().trim()
-            val digits = candidate.filter { it.isDigit() }
-            if (isValidPhoneDigitCount(digits.length) &&
-                found.none { it.contains(candidate) || candidate.contains(it) }) {
-                found.add(candidate)
+            if (isValidPhoneDigitCount(digits.length) && !alreadyAdded(candidate)) {
+                if (isMobile(candidate)) mobiles.add(candidate) else landlines.add(candidate)
             }
         }
 
-        val mobiles = found.filter { isMobile(it) }
-        val landlines = found.filter { !isMobile(it) }
+        // 3. ラベルなし電話番号
+        val matcher = PHONE_PATTERN.matcher(cleaned)
+        while (matcher.find()) {
+            val candidate = trimToLastDigit(matcher.group().trim())
+            val digits = candidate.filter { it.isDigit() }
+            if (isValidPhoneDigitCount(digits.length) && !alreadyAdded(candidate)) {
+                if (isMobile(candidate)) mobiles.add(candidate) else landlines.add(candidate)
+            }
+        }
+
         return Pair(landlines.joinToString("\n"), mobiles.joinToString("\n"))
     }
 
@@ -206,26 +381,30 @@ object TextParser {
     private val BSB_PATTERN = Regex("""(?i)BSB\s*:?\s*\d[\d\s-]{5,9}""")
     private val TFN_PATTERN = Regex("""(?i)TFN\s*:?\s*\d[\d\s]{6,10}""")
 
-    // Erase ABN, ACN, BSB, TFN and similar AU business identifiers before phone matching
     private fun stripBusinessIdentifiers(text: String): String = text
         .replace(ABN_PATTERN, "")
         .replace(ACN_PATTERN, "")
         .replace(BSB_PATTERN, "")
         .replace(TFN_PATTERN, "")
 
-    // Strips trailing text annotations like "(AUS)", "(FAX)" after the last digit
     private fun trimToLastDigit(s: String): String {
         val last = s.indexOfLast { it.isDigit() }
         return if (last >= 0) s.substring(0, last + 1).trim() else s
     }
 
-    // Accepts 7-8 digits (local AU), 10 (AU with area code / mobile), 11 (+61...), 12-15 (other international)
     private fun isValidPhoneDigitCount(count: Int) = count in 7..15
 
-    // Australian mobile: local 04xx or international +614xx
+    // 日本（090/080/070/+81 90/80/70）および豪州（04/+614）の携帯番号判定
     private fun isMobile(number: String): Boolean {
         val digits = number.filter { it.isDigit() }
-        return digits.startsWith("04") || digits.startsWith("614")
+        return digits.startsWith("090") ||
+            digits.startsWith("080") ||
+            digits.startsWith("070") ||
+            digits.startsWith("8190") ||
+            digits.startsWith("8180") ||
+            digits.startsWith("8170") ||
+            digits.startsWith("04") ||
+            digits.startsWith("614")
     }
 
     private fun extractWebsite(text: String, email: String): String {
@@ -255,6 +434,18 @@ object TextParser {
         "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"
     )
 
+    private fun isBuildingOrFloorLine(line: String): Boolean {
+        if (PHONE_LABEL_PATTERN.matcher(line).find() ||
+            MOBILE_LABEL_PATTERN.matcher(line).find() ||
+            FAX_LABEL_PATTERN.matcher(line).find() ||
+            PHONE_PATTERN.matcher(line).find() ||
+            EMAIL_PATTERN.matcher(line).find()
+        ) return false
+        return line.contains("ビル") || line.contains("タワー") || line.contains("階") ||
+            line.contains("F") || line.contains("号室") || line.contains("館") ||
+            line.contains("スクエア") || line.contains("センター") || line.contains("プラザ")
+    }
+
     private fun extractAddress(lines: List<String>): String {
         val addressLines = mutableListOf<String>()
 
@@ -267,23 +458,34 @@ object TextParser {
 
         for (i in lines.indices) {
             val line = lines[i]
-            val digitRatio = line.count { it.isDigit() }.toFloat() / line.length.coerceAtLeast(1)
-            if (digitRatio > 0.5f) continue
-            if (PHONE_LABEL_PATTERN.matcher(line).find()) continue
-            if (PHONE_PATTERN.matcher(line).find()) continue
-
             val hasPostalCode = JAPANESE_POSTAL_PATTERN.matcher(line).find()
+            val digitRatio = line.count { it.isDigit() }.toFloat() / line.length.coerceAtLeast(1)
+            if (!hasPostalCode && digitRatio > 0.5f) continue
+            if (PHONE_LABEL_PATTERN.matcher(line).find() ||
+                MOBILE_LABEL_PATTERN.matcher(line).find() ||
+                FAX_LABEL_PATTERN.matcher(line).find()
+            ) continue
+            if (!hasPostalCode && PHONE_PATTERN.matcher(line).find()) continue
+
             val hasPrefecture = PREFECTURES.any { line.contains(it) }
             val hasJpAddressKeywords = (line.contains("市") || line.contains("区") || line.contains("町") || line.contains("村")) &&
-                    (line.contains("丁目") || line.contains("番地") || line.contains("号") || line.contains("ビル") || line.contains("階") || line.contains("F") || line.contains("タワー") || line.contains("1-") || line.contains("2-") || line.contains("3-") || line.contains("4-") || line.contains("5-") || line.contains("6-") || line.contains("7-") || line.contains("8-") || line.contains("9-"))
+                (line.contains("丁目") || line.contains("番地") || line.contains("号") || line.contains("ビル") ||
+                    line.contains("階") || line.contains("F") || line.contains("タワー") ||
+                    Regex("""[0-9０-９]+-[0-9０-９]+""").containsMatchIn(line))
 
             if (hasPostalCode || hasPrefecture || hasJpAddressKeywords) {
                 addressLines.add(line)
-                if (i + 1 < lines.size) {
-                    val nextLine = lines[i + 1]
-                    val isNextBuildingOrFloor = nextLine.contains("ビル") || nextLine.contains("タワー") || nextLine.contains("階") || nextLine.contains("F") || nextLine.contains("号室") || nextLine.contains("館") || nextLine.contains("スクエア")
-                    if (isNextBuildingOrFloor && !PHONE_LABEL_PATTERN.matcher(nextLine).find() && !PHONE_PATTERN.matcher(nextLine).find()) {
+                // 郵便番号のみの行の次に都道府県行・さらにビル名行が続く場合を連結
+                var nextIdx = i + 1
+                while (nextIdx < lines.size && addressLines.size < 3) {
+                    val nextLine = lines[nextIdx]
+                    val nextIsPref = PREFECTURES.any { nextLine.contains(it) }
+                    val nextIsBuilding = isBuildingOrFloorLine(nextLine)
+                    if (nextIsPref || nextIsBuilding) {
                         addressLines.add(nextLine)
+                        nextIdx++
+                    } else {
+                        break
                     }
                 }
                 return addressLines.joinToString(" ")
@@ -315,8 +517,11 @@ object TextParser {
         for (line in lines) {
             val trimmed = line.trim()
             if (trimmed.isBlank()) continue
-            val isClaimed = claimedLines.any { it.isNotBlank() && trimmed.contains(it, ignoreCase = true) }
-            val isPhone = PHONE_PATTERN.matcher(trimmed).find() || PHONE_LABEL_PATTERN.matcher(trimmed).find()
+            val isClaimed = claimedLines.any { it.isNotBlank() && (trimmed.contains(it, ignoreCase = true) || it.contains(trimmed, ignoreCase = true)) }
+            val isPhone = PHONE_PATTERN.matcher(trimmed).find() ||
+                PHONE_LABEL_PATTERN.matcher(trimmed).find() ||
+                MOBILE_LABEL_PATTERN.matcher(trimmed).find() ||
+                FAX_LABEL_PATTERN.matcher(trimmed).find()
             val isEmail = EMAIL_PATTERN.matcher(trimmed).find()
             val isWebsite = WEBSITE_PATTERN.matcher(trimmed).find()
 
@@ -365,10 +570,13 @@ object TextParser {
             if (companyLower.isNotBlank() && companyLower.contains(lower)) continue
 
             val isRomajiName = trimmed.length in 3..25 &&
-                    trimmed.split(WHITESPACE).size in 1..3 &&
-                    trimmed.all { it.isLetter() || it == ' ' || it == '-' }
+                trimmed.split(WHITESPACE).size in 1..3 &&
+                trimmed.all { it.isLetter() || it == ' ' || it == '-' }
 
-            val commonBusinessWords = setOf("inc", "corp", "co", "ltd", "group", "solutions", "services", "tech", "global", "japan", "studio", "lab", "system", "systems", "company", "limited")
+            val commonBusinessWords = setOf(
+                "inc", "corp", "co", "ltd", "group", "solutions", "services",
+                "tech", "global", "japan", "studio", "lab", "system", "systems", "company", "limited"
+            )
             val words = lower.split(WHITESPACE)
             if (isRomajiName && words.none { commonBusinessWords.contains(it) }) {
                 val converted = CjkUtils.romajiToHiragana(trimmed)
@@ -383,8 +591,9 @@ object TextParser {
 
     private fun extractJobTitle(lines: List<String>, addressLine: String = ""): String {
         for (line in lines) {
-            if (addressLine.isNotBlank() && line == addressLine) continue
+            if (addressLine.isNotBlank() && (line == addressLine || addressLine.contains(line))) continue
             val lower = line.lowercase()
+            if (COMPANY_INDICATORS.any { lower.contains(it) }) continue
             if (JOB_TITLE_KEYWORDS.any { lower.contains(it) } && line.length < 60) {
                 return line
             }
@@ -404,9 +613,10 @@ object TextParser {
             .filter { it.isNotBlank() }
 
         val rawCandidates = lines.filter { line ->
-            skipLines.none { line.contains(it, ignoreCase = true) } &&
-            !line.matches(DIGIT_RUN_PATTERN) &&
-            line.length in 2..60
+            skipLines.none { line.contains(it, ignoreCase = true) || it.contains(line, ignoreCase = true) } &&
+                !FAX_LABEL_PATTERN.matcher(line).find() &&
+                !line.matches(DIGIT_RUN_PATTERN) &&
+                line.length in 2..60
         }
 
         val candidates = preprocessCjkCandidates(rawCandidates)
@@ -426,7 +636,6 @@ object TextParser {
 
         val nameCandidates = nonCompanyCandidates.filter { looksLikeName(it) }
 
-        // Prefer CJK (Japanese/Chinese/Korean) name candidate if present over Latin name candidate
         val cjkName = nameCandidates.firstOrNull { CjkUtils.containsCjk(it) }
         if (cjkName != null) {
             personName = cjkName
@@ -437,8 +646,8 @@ object TextParser {
         if (companyName.isEmpty()) {
             val remainingForCompany = nonCompanyCandidates.filter { line ->
                 line != personName &&
-                !looksLikeName(line) &&
-                line.length > 3
+                    !looksLikeName(line) &&
+                    line.length > 3
             }
             companyName = remainingForCompany.firstOrNull() ?: ""
         }
@@ -490,22 +699,21 @@ object TextParser {
     private fun looksLikeName(text: String): Boolean {
         val trimmed = text.trim()
         val lower = trimmed.lowercase()
-        if (DEPARTMENT_INDICATORS.any { lower.contains(it) } || COMPANY_INDICATORS.any { lower.contains(it) }) {
+        if (DEPARTMENT_INDICATORS.any { lower.contains(it) } ||
+            COMPANY_INDICATORS.any { lower.contains(it) } ||
+            JOB_TITLE_KEYWORDS.any { lower.contains(it) }
+        ) {
             return false
         }
-        // CJK names: checked first so the word-count guard below doesn't block names whose
-        // characters OCR split into individual tokens (e.g. "张 三 李 四" → 4 words).
         val cjkCount = trimmed.count { CjkUtils.isCjk(it) }
         if (cjkCount in 1..6 && trimmed.all { it == ' ' || CjkUtils.isCjk(it) }) return true
-        // Latin/mixed names: 1–4 capitalised words
         val words = trimmed.split(WHITESPACE)
         if (words.size !in 1..4) return false
         return words.all { word ->
-            // Strip trailing punctuation (e.g. "ANDRICH," → "ANDRICH")
             val clean = word.trimEnd(',', '.', ';', ':')
             clean.isNotEmpty() &&
-            clean[0].isUpperCase() &&
-            clean.all { it.isLetter() || it == '-' || it == '\'' }
+                clean[0].isUpperCase() &&
+                clean.all { it.isLetter() || it == '-' || it == '\'' }
         }
     }
 }

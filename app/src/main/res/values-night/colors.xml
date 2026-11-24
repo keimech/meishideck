@@ -1,18 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Material 3 Dark Color Palette (Modern AI & Slate Dark Theme) -->
-    <color name="m3_primary">#38BDF8</color> <!-- Sky 400 (Cool Electric Cyan) -->
+    <!-- Material 3 Dark Palette — モダン・ビジネスミニマル (Indigo & Obsidian Slate) -->
+    <color name="m3_primary">#818CF8</color>
     <color name="m3_on_primary">#0F172A</color>
-    <color name="m3_primary_container">#0369A1</color> <!-- Sky 700 -->
-    <color name="m3_on_primary_container">#E0F2FE</color>
+    <color name="m3_primary_container">#1E293B</color>
+    <color name="m3_on_primary_container">#E0E7FF</color>
 
-    <color name="m3_secondary">#94A3B8</color> <!-- Slate 400 -->
+    <color name="m3_secondary">#94A3B8</color>
     <color name="m3_on_secondary">#0F172A</color>
-    <color name="m3_secondary_container">#1E293B</color> <!-- Slate 800 -->
+    <color name="m3_secondary_container">#1E293B</color>
     <color name="m3_on_secondary_container">#F1F5F9</color>
 
-    <color name="m3_surface">#090D16</color> <!-- Deep Obsidian Slate 950 -->
-    <color name="m3_on_surface">#F1F5F9</color> <!-- Slate 100 -->
+    <color name="m3_surface">#0B1120</color>
+    <color name="m3_on_surface">#F8FAFC</color>
+    <color name="m3_on_surface_variant">#94A3B8</color>
+    <color name="m3_surface_container_lowest">#111827</color>
+    <color name="m3_surface_container_low">#0F172A</color>
+    <color name="m3_surface_container">#1E293B</color>
+    <color name="m3_surface_container_high">#334155</color>
+    <color name="m3_outline">#475569</color>
+    <color name="m3_outline_variant">#1E293B</color>
 
     <color name="ocr_background">#111827</color>
+
+    <!-- Badges & Status (Dark) -->
+    <color name="badge_duplicate_bg">#450A0A</color>
+    <color name="badge_duplicate_text">#FCA5A5</color>
+    <color name="badge_rescan_bg">#431407</color>
+    <color name="badge_rescan_text">#FDBA74</color>
+    <color name="status_ok_bg">#052E16</color>
+    <color name="status_ok_text">#86EFAC</color>
+    <color name="status_warn_bg">#451A03</color>
+    <color name="status_warn_text">#FCD34D</color>
+    <color name="avatar_bg">#1E293B</color>
+    <color name="avatar_text">#A5B4FC</color>
 </resources>

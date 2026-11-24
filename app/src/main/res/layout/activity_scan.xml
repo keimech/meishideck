@@ -1,278 +1,267 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/black">
 
-    <com.google.android.material.appbar.AppBarLayout
+    <!-- フルスクリーンカメラプレビュー -->
+    <androidx.camera.view.PreviewView
+        android:id="@+id/viewFinder"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- 名刺比率 (91:55) ガイドオーバーレイ -->
+    <com.businesscard.scanner.ui.CardGuideOverlayView
+        android:id="@+id/cardGuideOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- 上部オーバーレイ: 半透明ツールバー + ガイド/ステータス ピル -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@android:color/black"
-        app:elevation="0dp">
+        android:layout_gravity="top"
+        android:orientation="vertical">
+
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:titleTextAppearance="@attr/textAppearanceTitleLarge"
+            android:background="#99090D16"
+            android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
+            app:navigationIconTint="@android:color/white"
+            app:popupTheme="@style/Theme.BusinessCardScanner"
+            app:subtitleTextColor="#CBD5E1"
             app:titleTextColor="@android:color/white" />
-    </com.google.android.material.appbar.AppBarLayout>
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="12dp">
+
+            <TextView
+                android:id="@+id/textScanInstruction"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_scan_pill"
+                android:gravity="center"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="7dp"
+                android:text="@string/scan_front_instruction"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="@android:color/white" />
+
+            <TextView
+                android:id="@+id/textBatchStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_scan_pill"
+                android:gravity="center"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="5dp"
+                android:textColor="#86EFAC"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 下部オーバーレイ: ズーム / 裏面スキャン + シャッター操作パネル -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@color/scan_overlay_bg"
+        android:gravity="center_horizontal"
         android:orientation="vertical"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+        android:paddingHorizontal="20dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="24dp">
 
-        <TextView
-            android:id="@+id/textScanInstruction"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="12dp"
-            android:text="@string/scan_front_instruction"
-            android:textColor="@android:color/white"
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:gravity="center"
-            android:background="@android:color/black" />
-
-        <!-- Continuous Batch Scan Status Banner -->
-        <TextView
-            android:id="@+id/textBatchStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="#3300E676"
-            android:padding="8dp"
-            android:textColor="#FF00E676"
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:gravity="center"
-            android:visibility="gone" />
-
-        <!-- PhotoScan / System Camera tip banner -->
+        <!-- 上段: コンパクトな 1.0x / 2.0x ズームトグル + 裏面スキャンピル -->
         <LinearLayout
-            android:id="@+id/photoscanTip"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:background="@color/scan_tip_bg"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="8dp"
-            android:gravity="center_vertical">
-            <Button
-                android:id="@+id/btnSystemCamera"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="6dp"
-                android:text="@string/btn_system_camera"
-                android:textSize="12sp"
-                style="@style/Widget.Material3.Button.OutlinedButton" />
-            <Button
-                android:id="@+id/btnPhotoScan"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp"
-                android:text="@string/open_photoscan"
-                android:textSize="12sp"
-                style="@style/Widget.Material3.Button.OutlinedButton" />
-        </LinearLayout>
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <androidx.camera.view.PreviewView
-            android:id="@+id/viewFinder"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <!-- Zoom & DoF blur prevention controls -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:background="#111111"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="6dp"
-            android:gravity="center_vertical">
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/camera_dof_tip"
-                android:textColor="#AAAAAA"
-                android:textSize="11sp" />
             <com.google.android.material.button.MaterialButtonToggleGroup
                 android:id="@+id/zoomToggleGroup"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                app:singleSelection="true"
+                app:checkedButton="@+id/btnZoom1x"
                 app:selectionRequired="true"
-                app:checkedButton="@+id/btnZoom1x">
-                <Button
+                app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnZoom1x"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="36dp"
+                    android:layout_height="34dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="56dp"
+                    android:minHeight="0dp"
+                    android:paddingHorizontal="12dp"
                     android:text="@string/zoom_1x"
-                    android:textSize="11sp"
-                    style="@style/Widget.Material3.Button.OutlinedButton" />
-                <Button
+                    android:textColor="#0F172A"
+                    android:textSize="12sp"
+                    app:backgroundTint="@android:color/white"
+                    app:cornerRadius="17dp"
+                    app:strokeColor="#66FFFFFF"
+                    app:strokeWidth="1dp" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnZoom2x"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="36dp"
+                    android:layout_height="34dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="56dp"
+                    android:minHeight="0dp"
+                    android:paddingHorizontal="12dp"
                     android:text="@string/zoom_2x"
-                    android:textSize="11sp"
-                    style="@style/Widget.Material3.Button.OutlinedButton" />
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp"
+                    app:backgroundTint="#33FFFFFF"
+                    app:cornerRadius="17dp"
+                    app:strokeColor="#66FFFFFF"
+                    app:strokeWidth="1dp" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
-        </LinearLayout>
 
-        <!-- Extracted Structured Details Preview Panel -->
-        <LinearLayout
-            android:id="@+id/cardExtractedDetails"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="12dp"
-            android:background="@color/scan_overlay_bg"
-            android:visibility="gone">
-            <TextView
-                android:id="@+id/textExtractedTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/extracted_details_title"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                android:textColor="@android:color/white"
-                android:paddingBottom="4dp" />
-            <TextView
-                android:id="@+id/textExtractedName"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#EEEEEE"
-                android:textAppearance="?attr/textAppearanceBodyMedium" />
-            <TextView
-                android:id="@+id/textExtractedCompany"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#CCCCCC"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
-            <TextView
-                android:id="@+id/textExtractedJobTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#CCCCCC"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
-            <TextView
-                android:id="@+id/textExtractedPhone"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#CCCCCC"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
-            <TextView
-                android:id="@+id/textExtractedEmail"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#CCCCCC"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
-            <TextView
-                android:id="@+id/textExtractedAddress"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#CCCCCC"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
-        </LinearLayout>
-
-        <ScrollView
-            android:layout_width="match_parent"
-            android:layout_height="100dp"
-            android:background="@color/scan_overlay_bg">
-            <TextView
-                android:id="@+id/textOcrResult"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:padding="8dp"
-                android:textColor="@color/scan_ocr_text"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textIsSelectable="true" />
-        </ScrollView>
-
-        <ProgressBar
-            android:id="@+id/progressBar"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:visibility="gone" />
-
-        <!-- Primary action row: always visible -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="8dp"
-            android:gravity="center"
-            android:background="@color/scan_overlay_bg">
-
-            <Button
-                android:id="@+id/btnCapture"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="6dp"
-                android:text="@string/capture"
-                style="@style/Widget.Material3.Button" />
-
-            <Button
-                android:id="@+id/btnGallery"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp"
-                android:text="@string/from_gallery"
-                style="@style/Widget.Material3.Button.TonalButton" />
-        </LinearLayout>
-
-        <!-- Secondary action row: appears after front is scanned -->
-        <LinearLayout
-            android:id="@+id/rowSecondary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="12dp"
-            android:paddingTop="8dp"
-            android:gravity="center"
-            android:background="@color/scan_overlay_bg"
-            android:visibility="gone">
-
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnFlip"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="6dp"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="12dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="14dp"
                 android:text="@string/scan_back"
-                style="@style/Widget.Material3.Button.TonalButton" />
-
-            <Button
-                android:id="@+id/btnReviewBatch"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="6dp"
-                android:text="@string/finish_batch_scan"
-                style="@style/Widget.Material3.Button"
-                android:visibility="gone" />
-
-            <Button
-                android:id="@+id/btnSaveContact"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp"
-                android:text="@string/save_contact"
-                style="@style/Widget.Material3.Button" />
+                android:textColor="@android:color/white"
+                android:textSize="12sp"
+                android:visibility="gone"
+                app:backgroundTint="#33FFFFFF"
+                app:cornerRadius="17dp"
+                app:icon="@drawable/ic_flip"
+                app:iconPadding="6dp"
+                app:iconSize="16dp"
+                app:iconTint="@android:color/white"
+                app:strokeColor="#66FFFFFF"
+                app:strokeWidth="1dp" />
         </LinearLayout>
 
+        <!-- 下段: ギャラリー / 中央シャッター / 確認へ進む -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <!-- 左: ギャラリー読込 -->
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1">
+
+                <LinearLayout
+                    android:id="@+id/btnGallery"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="start|center_vertical"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/from_gallery"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="4dp">
+
+                    <ImageView
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_scan_pill"
+                        android:importantForAccessibility="no"
+                        android:padding="10dp"
+                        android:src="@drawable/ic_gallery"
+                        app:tint="@android:color/white" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:maxLines="1"
+                        android:text="@string/from_gallery"
+                        android:textColor="#E2E8F0"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <!-- 中央: 丸型シャッターボタン (72dp) + 処理中インジケーター -->
+            <FrameLayout
+                android:layout_width="72dp"
+                android:layout_height="72dp"
+                android:layout_gravity="center">
+
+                <ImageButton
+                    android:id="@+id/btnCapture"
+                    android:layout_width="72dp"
+                    android:layout_height="72dp"
+                    android:background="@drawable/bg_shutter_button"
+                    android:contentDescription="@string/capture"
+                    android:foreground="?attr/selectableItemBackgroundBorderless" />
+
+                <ProgressBar
+                    android:id="@+id/progressBar"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_gravity="center"
+                    android:indeterminateTint="?attr/colorPrimary"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <!-- 右: 確認へ進む / 保存ピルボタン -->
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnReviewBatch"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:layout_gravity="end|center_vertical"
+                    android:ellipsize="end"
+                    android:insetLeft="0dp"
+                    android:insetTop="0dp"
+                    android:insetRight="0dp"
+                    android:insetBottom="0dp"
+                    android:maxLines="1"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="12dp"
+                    android:text="@string/save_contact"
+                    android:textColor="?attr/colorOnPrimary"
+                    android:textSize="13sp"
+                    android:visibility="invisible"
+                    app:backgroundTint="?attr/colorPrimary"
+                    app:cornerRadius="22dp"
+                    app:icon="@drawable/ic_check"
+                    app:iconPadding="4dp"
+                    app:iconSize="18dp"
+                    app:iconTint="?attr/colorOnPrimary" />
+            </FrameLayout>
+        </LinearLayout>
     </LinearLayout>
 
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+</FrameLayout>
