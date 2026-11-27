@@ -172,6 +172,13 @@ class TextParserTest {
         assertEquals("やまだ たろう", result.phoneticName)
     }
 
+    @Test fun `English words are not converted into bogus furigana`() {
+        val ocr = "山田 太郎\nCloud Platform\nTokyo Office\n株式会社サンプル"
+        val result = TextParser.parse(ocr)
+        assertEquals("山田 太郎", result.personName)
+        assertEquals("", result.phoneticName)
+    }
+
     @Test fun `handwritten date and note extracted`() {
         val ocr = "山田 太郎\n株式会社サンプル\n2024-10-15\nMet at convention, follow up next week regarding partnership"
         val result = TextParser.parse(ocr)

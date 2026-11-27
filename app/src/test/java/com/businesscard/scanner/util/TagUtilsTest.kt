@@ -41,4 +41,14 @@ class TagUtilsTest {
     fun `merge combines existing and suggested tags without duplicates`() {
         assertEquals("VIP,tech,sales", TagUtils.merge("VIP, tech", listOf("tech", "sales")))
     }
+
+    @Test
+    fun `cloud parsed tag detection and marking is idempotent`() {
+        assertEquals(false, TagUtils.isCloudParsed("tech,sales"))
+        val marked = TagUtils.markCloudParsed("tech, sales")
+        assertEquals(true, TagUtils.isCloudParsed(marked))
+        assertEquals("tech,sales,${TagUtils.TAG_CLOUD_PARSED}", marked)
+        // 二重付与されないこと
+        assertEquals(marked, TagUtils.markCloudParsed(marked))
+    }
 }

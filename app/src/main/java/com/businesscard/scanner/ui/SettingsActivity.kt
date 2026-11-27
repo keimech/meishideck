@@ -17,9 +17,11 @@ import androidx.lifecycle.lifecycleScope
 import com.businesscard.scanner.BuildConfig
 import com.businesscard.scanner.R
 import com.businesscard.scanner.databinding.ActivitySettingsBinding
+import com.businesscard.scanner.ocr.GeminiCloudClient
 import com.businesscard.scanner.ocr.GeminiContactParser
 import com.businesscard.scanner.ocr.OcrHelper
 import com.businesscard.scanner.util.BackupManager
+import com.businesscard.scanner.util.GeminiApiSettings
 import com.google.android.material.color.MaterialColors
 import com.google.mlkit.genai.common.FeatureStatus
 import kotlinx.coroutines.launch
@@ -139,6 +141,7 @@ class SettingsActivity : AppCompatActivity() {
     // -------------------------------------------------------------------------
 
     private fun setupAiSection() {
+        setupCloudGeminiControls()
         refreshAiStatus()
 
         binding.btnPrepareAi.setOnClickListener {
@@ -224,54 +227,396 @@ class SettingsActivity : AppCompatActivity() {
         binding.cardAiStatusPill.setCardBackgroundColor(bgColor)
     }
 
-    private fun showBatchReparseDialog() {
-        val options = arrayOf(
-            getString(R.string.reparse_mode_low_accuracy),
-            getString(R.string.reparse_mode_all)
-        )
-        var selectedMode = 0
-        AlertDialog.Builder(this)
-            .setTitle(R.string.reparse_dialog_title)
-            .setMessage(R.string.reparse_dialog_message)
-            .setSingleChoiceItems(options, 0) { _, which ->
-                selectedMode = which
+    private fun setupCloudGeminiControls() {
+        val enabled = GeminiApiSettings.isEnabled(this)
+        val savedModel = GeminiApiSettings.getModel(this)
+
+        binding.switchCloudGemini.isChecked = enabled
+        binding.cloudConfigContainer.visibility = if (enabled) View.VISIBLE else View.GONE
+        binding.editCloudModel.setText(savedModel)
+        syncModelToggleSelection(savedModel)
+        refreshCloudStatusUi()
+
+        binding.switchCloudGemini.setOnCheckedChangeListener { _, isChecked ->
+            GeminiApiSettings.setEnabled(this, isChecked)
+            binding.cloudConfigContainer.visibility = if (isChecked) View.VISIBLE else View.GONE
+            refreshCloudStatusUi()
+        }
+
+        binding.toggleCloudModel.addOnButtonCheckedListener { _, buttonId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val preset = when (buttonId) {
+                R.id.btnModelFlash -> GeminiApiSettings.MODEL_FLASH
+                R.id.btnModelLite -> GeminiApiSettings.MODEL_FLASH_LITE
+                R.id.btnModelPro -> GeminiApiSettings.MODEL_PRO
+                else -> return@addOnButtonCheckedListener
             }
-            .setPositiveButton(R.string.add) { _, _ ->
-                performBatchReparse(lowAccuracyOnly = (selectedMode == 0))
+            if (binding.editCloudModel.text.toString().trim() != preset) {
+                binding.editCloudModel.setText(preset)
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+            GeminiApiSettings.setModel(this, preset)
+            refreshCloudStatusUi()
+        }
+
+        binding.btnSaveApiKey.setOnClickListener {
+            val enteredKey = binding.editCloudApiKey.text.toString().trim()
+            val enteredModel = binding.editCloudModel.text.toString().trim()
+            if (!GeminiApiSettings.isValidModelName(enteredModel)) {
+                Toast.makeText(this, getString(R.string.settings_cloud_model_invalid), Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            GeminiApiSettings.setModel(this, enteredModel)
+            syncModelToggleSelection(enteredModel)
+
+            if (enteredKey.isNotBlank()) {
+                val ok = GeminiApiSettings.saveApiKey(this, enteredKey)
+                if (ok) {
+                    binding.editCloudApiKey.text?.clear()
+                    Toast.makeText(this, getString(R.string.settings_cloud_key_saved), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, getString(R.string.settings_cloud_key_save_failed), Toast.LENGTH_LONG).show()
+                }
+            } else if (!GeminiApiSettings.hasApiKey(this)) {
+                Toast.makeText(this, getString(R.string.settings_cloud_err_missing_key), Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, getString(R.string.saved), Toast.LENGTH_SHORT).show()
+            }
+            refreshCloudStatusUi()
+        }
+
+        binding.btnClearApiKey.setOnClickListener {
+            GeminiApiSettings.clearApiKey(this)
+            binding.editCloudApiKey.text?.clear()
+            binding.textCloudTestResult.visibility = View.GONE
+            Toast.makeText(this, getString(R.string.settings_cloud_key_cleared), Toast.LENGTH_SHORT).show()
+            refreshCloudStatusUi()
+        }
+
+        binding.btnTestCloudApi.setOnClickListener {
+            runCloudConnectionTest()
+        }
+
+        binding.btnFetchModels.setOnClickListener {
+            fetchAvailableCloudModels()
+        }
+
+        binding.btnGetApiKey.setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, getString(R.string.no_app_for_action), Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
-    private fun performBatchReparse(lowAccuracyOnly: Boolean) {
+    private fun syncModelToggleSelection(model: String) {
+        when (model) {
+            GeminiApiSettings.MODEL_FLASH -> binding.toggleCloudModel.check(R.id.btnModelFlash)
+            GeminiApiSettings.MODEL_FLASH_LITE -> binding.toggleCloudModel.check(R.id.btnModelLite)
+            GeminiApiSettings.MODEL_PRO -> binding.toggleCloudModel.check(R.id.btnModelPro)
+            else -> binding.toggleCloudModel.clearChecked()
+        }
+    }
+
+    private fun refreshCloudStatusUi() {
+        val enabled = GeminiApiSettings.isEnabled(this)
+        val masked = GeminiApiSettings.getMaskedApiKey(this)
+        val model = GeminiApiSettings.getModel(this)
+
+        if (masked.isNotBlank()) {
+            binding.textSavedKeyHint.text = getString(R.string.settings_cloud_api_key_saved_hint, masked)
+            binding.textSavedKeyHint.visibility = View.VISIBLE
+            binding.btnClearApiKey.isEnabled = true
+        } else {
+            binding.textSavedKeyHint.visibility = View.GONE
+            binding.btnClearApiKey.isEnabled = false
+        }
+
+        when {
+            !enabled -> {
+                binding.textCloudStatus.text = getString(R.string.settings_cloud_status_off)
+                binding.cardCloudStatusPill.setCardBackgroundColor(
+                    MaterialColors.getColor(binding.cardCloudStatusPill, com.google.android.material.R.attr.colorSurfaceContainer)
+                )
+                binding.textCloudStatus.setTextColor(
+                    MaterialColors.getColor(binding.textCloudStatus, com.google.android.material.R.attr.colorOnSurfaceVariant)
+                )
+            }
+            masked.isNotBlank() -> {
+                binding.textCloudStatus.text = getString(R.string.settings_cloud_status_ready, model)
+                binding.cardCloudStatusPill.setCardBackgroundColor(ContextCompat.getColor(this, R.color.status_ok_bg))
+                binding.textCloudStatus.setTextColor(ContextCompat.getColor(this, R.color.status_ok_text))
+            }
+            else -> {
+                binding.textCloudStatus.text = getString(R.string.settings_cloud_status_no_key)
+                binding.cardCloudStatusPill.setCardBackgroundColor(ContextCompat.getColor(this, R.color.status_warn_bg))
+                binding.textCloudStatus.setTextColor(ContextCompat.getColor(this, R.color.status_warn_text))
+            }
+        }
+    }
+
+    private fun runCloudConnectionTest() {
+        val enteredKey = binding.editCloudApiKey.text.toString().trim()
+        val effectiveKey = enteredKey.ifBlank { GeminiApiSettings.getApiKey(this) }
+        val model = binding.editCloudModel.text.toString().trim().ifBlank { GeminiApiSettings.getModel(this) }
+
+        if (effectiveKey.isBlank()) {
+            showCloudTestResult(getString(R.string.settings_cloud_err_missing_key), isSuccess = false)
+            return
+        }
+        if (!GeminiApiSettings.isValidModelName(model)) {
+            showCloudTestResult(getString(R.string.settings_cloud_err_invalid_model), isSuccess = false)
+            return
+        }
+
+        binding.btnTestCloudApi.isEnabled = false
+        binding.textCloudTestResult.visibility = View.VISIBLE
+        binding.textCloudTestResult.text = getString(R.string.settings_cloud_testing)
+        binding.textCloudTestResult.setTextColor(
+            MaterialColors.getColor(binding.textCloudTestResult, com.google.android.material.R.attr.colorOnSurfaceVariant)
+        )
+
+        lifecycleScope.launch {
+            val result = GeminiCloudClient.testConnection(this@SettingsActivity, effectiveKey, model)
+            if (isDestroyed || isFinishing) return@launch
+            binding.btnTestCloudApi.isEnabled = true
+
+            when (result) {
+                is GeminiCloudClient.ConnectionTestResult.Success -> {
+                    // テスト成功時に入力中の新しいキー／モデルがあればそのまま暗号化保存する
+                    GeminiApiSettings.setModel(this@SettingsActivity, model)
+                    syncModelToggleSelection(model)
+                    if (enteredKey.isNotBlank()) {
+                        GeminiApiSettings.saveApiKey(this@SettingsActivity, enteredKey)
+                        binding.editCloudApiKey.text?.clear()
+                    }
+                    refreshCloudStatusUi()
+                    showCloudTestResult(getString(R.string.settings_cloud_test_ok, model), isSuccess = true)
+                }
+                is GeminiCloudClient.ConnectionTestResult.Failure -> {
+                    showCloudTestResult(formatCloudError(result.errorType, result.detail), isSuccess = false)
+                }
+            }
+        }
+    }
+
+    private fun fetchAvailableCloudModels() {
+        val enteredKey = binding.editCloudApiKey.text.toString().trim()
+        val effectiveKey = enteredKey.ifBlank { GeminiApiSettings.getApiKey(this) }
+        if (effectiveKey.isBlank()) {
+            showCloudTestResult(getString(R.string.settings_cloud_err_missing_key), isSuccess = false)
+            return
+        }
+
+        binding.btnFetchModels.isEnabled = false
+        binding.textCloudTestResult.visibility = View.VISIBLE
+        binding.textCloudTestResult.text = getString(R.string.settings_cloud_fetching_models)
+        binding.textCloudTestResult.setTextColor(
+            MaterialColors.getColor(binding.textCloudTestResult, com.google.android.material.R.attr.colorOnSurfaceVariant)
+        )
+
+        lifecycleScope.launch {
+            val result = GeminiCloudClient.listAvailableModels(this@SettingsActivity, effectiveKey)
+            if (isDestroyed || isFinishing) return@launch
+            binding.btnFetchModels.isEnabled = true
+
+            when (result) {
+                is GeminiCloudClient.ListModelsResult.Success -> {
+                    if (result.models.isEmpty()) {
+                        showCloudTestResult(getString(R.string.settings_cloud_no_models), isSuccess = false)
+                        return@launch
+                    }
+                    binding.textCloudTestResult.visibility = View.GONE
+                    val modelArray = result.models.toTypedArray()
+                    val current = binding.editCloudModel.text.toString().trim()
+                    val checkedIndex = result.models.indexOf(current).coerceAtLeast(0)
+                    var selectedIndex = checkedIndex
+                    AlertDialog.Builder(this@SettingsActivity)
+                        .setTitle(R.string.settings_cloud_select_model_title)
+                        .setSingleChoiceItems(modelArray, checkedIndex) { _, which ->
+                            selectedIndex = which
+                        }
+                        .setPositiveButton(R.string.set) { _, _ ->
+                            val picked = modelArray[selectedIndex]
+                            binding.editCloudModel.setText(picked)
+                            GeminiApiSettings.setModel(this@SettingsActivity, picked)
+                            syncModelToggleSelection(picked)
+                            refreshCloudStatusUi()
+                        }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                }
+                is GeminiCloudClient.ListModelsResult.Failure -> {
+                    showCloudTestResult(formatCloudError(result.errorType, result.detail), isSuccess = false)
+                }
+            }
+        }
+    }
+
+    private fun formatCloudError(errorType: GeminiCloudClient.CloudErrorType, detail: String): String =
+        when (errorType) {
+            GeminiCloudClient.CloudErrorType.MISSING_KEY -> getString(R.string.settings_cloud_err_missing_key)
+            GeminiCloudClient.CloudErrorType.INVALID_MODEL -> getString(R.string.settings_cloud_err_invalid_model)
+            GeminiCloudClient.CloudErrorType.OFFLINE -> getString(R.string.settings_cloud_err_offline)
+            GeminiCloudClient.CloudErrorType.AUTH_ERROR -> getString(R.string.settings_cloud_err_auth)
+            GeminiCloudClient.CloudErrorType.MODEL_NOT_FOUND -> getString(R.string.settings_cloud_err_model_not_found)
+            GeminiCloudClient.CloudErrorType.RATE_LIMITED -> getString(R.string.settings_cloud_err_rate_limited)
+            GeminiCloudClient.CloudErrorType.NETWORK_ERROR -> getString(R.string.settings_cloud_err_network, detail)
+            GeminiCloudClient.CloudErrorType.API_ERROR -> getString(R.string.settings_cloud_err_api, detail)
+        }
+
+    private fun showCloudTestResult(message: String, isSuccess: Boolean) {
+        binding.textCloudTestResult.visibility = View.VISIBLE
+        binding.textCloudTestResult.text = message
+        binding.textCloudTestResult.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (isSuccess) R.color.status_ok_text else R.color.badge_duplicate_text
+            )
+        )
+    }
+
+    private fun showBatchReparseDialog() {
+        lifecycleScope.launch {
+            val cloudReady = GeminiApiSettings.isReadyToUse(this@SettingsActivity)
+            val counts = viewModel.countReparseTargets(excludeCloudParsedForLowAccuracy = cloudReady)
+            if (isDestroyed || isFinishing) return@launch
+
+            val model = GeminiApiSettings.getModel(this@SettingsActivity)
+            val message = if (cloudReady) {
+                getString(R.string.reparse_dialog_message_cloud, model)
+            } else {
+                getString(R.string.reparse_dialog_message)
+            }
+
+            // AlertDialog で setMessage() と setSingleChoiceItems() を併用すると選択肢が非表示になるため
+            // 説明文と RadioGroup をまとめたカスタム View を構築する
+            val density = resources.displayMetrics.density
+            val padH = (24 * density).toInt()
+            val padTop = (12 * density).toInt()
+            val gap = (12 * density).toInt()
+
+            val container = android.widget.LinearLayout(this@SettingsActivity).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(padH, padTop, padH, 0)
+            }
+            val msgView = android.widget.TextView(this@SettingsActivity).apply {
+                text = message
+                textSize = 14f
+                setTextColor(
+                    MaterialColors.getColor(
+                        this@SettingsActivity,
+                        com.google.android.material.R.attr.colorOnSurfaceVariant,
+                        android.graphics.Color.GRAY
+                    )
+                )
+            }
+            val radioLow = android.widget.RadioButton(this@SettingsActivity).apply {
+                id = View.generateViewId()
+                text = getString(R.string.reparse_mode_low_accuracy_count, counts.lowAccuracyCount)
+                setPadding((8 * density).toInt(), (8 * density).toInt(), 0, (8 * density).toInt())
+            }
+            val radioUnparsed = android.widget.RadioButton(this@SettingsActivity).apply {
+                id = View.generateViewId()
+                text = getString(R.string.reparse_mode_cloud_unparsed_count, counts.cloudUnparsedCount)
+                setPadding((8 * density).toInt(), (8 * density).toInt(), 0, (8 * density).toInt())
+            }
+            val radioAll = android.widget.RadioButton(this@SettingsActivity).apply {
+                id = View.generateViewId()
+                text = getString(
+                    if (cloudReady) R.string.reparse_mode_all_force_count else R.string.reparse_mode_all_count,
+                    counts.allWithImagesCount
+                )
+                setPadding((8 * density).toInt(), (8 * density).toInt(), 0, (8 * density).toInt())
+            }
+            val radioGroup = android.widget.RadioGroup(this@SettingsActivity).apply {
+                orientation = android.widget.RadioGroup.VERTICAL
+                val lp = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = gap }
+                layoutParams = lp
+                addView(radioLow)
+                if (cloudReady) {
+                    addView(radioUnparsed)
+                }
+                addView(radioAll)
+                // クラウド有効時は「クラウド未解析のすべて」をデフォルト選択（解析済みタグ付きを自動スキップ）
+                check(if (cloudReady) radioUnparsed.id else radioLow.id)
+            }
+            container.addView(msgView)
+            container.addView(radioGroup)
+
+            AlertDialog.Builder(this@SettingsActivity)
+                .setTitle(R.string.reparse_dialog_title)
+                .setView(container)
+                .setPositiveButton(R.string.btn_rescan) { _, _ ->
+                    val mode = when (radioGroup.checkedRadioButtonId) {
+                        radioLow.id -> BusinessCardViewModel.ReparseMode.LOW_ACCURACY
+                        radioUnparsed.id -> BusinessCardViewModel.ReparseMode.CLOUD_UNPARSED
+                        else -> BusinessCardViewModel.ReparseMode.ALL_FORCE
+                    }
+                    performBatchReparse(mode)
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+    }
+
+    private fun performBatchReparse(mode: BusinessCardViewModel.ReparseMode) {
+        val cloudReady = GeminiApiSettings.isReadyToUse(this)
+        val model = GeminiApiSettings.getModel(this)
+        fun progressText(current: Int, total: Int): String = if (cloudReady) {
+            getString(R.string.reparse_progress_cloud, model, current, total)
+        } else {
+            getString(R.string.reparse_progress, current, total)
+        }
+
+        var reparseJob: kotlinx.coroutines.Job? = null
+        var processedSoFar = 0
         val progressDialog = AlertDialog.Builder(this)
             .setTitle(R.string.reparse_dialog_title)
-            .setMessage(getString(R.string.reparse_progress, 0, 0))
+            .setMessage(progressText(0, 0))
             .setCancelable(false)
+            .setNegativeButton(R.string.cancel) { dialog, _ ->
+                reparseJob?.cancel()
+                dialog.dismiss()
+            }
             .create()
 
         progressDialog.show()
 
-        lifecycleScope.launch {
+        reparseJob = lifecycleScope.launch {
             val ocrHelper = OcrHelper()
             val geminiParser = GeminiContactParser()
             try {
-                geminiParser.warmup()
-                val count = viewModel.batchReparseCards(
+                if (!cloudReady) {
+                    geminiParser.warmup()
+                }
+                val summary = viewModel.batchReparseCards(
                     this@SettingsActivity,
-                    lowAccuracyOnly,
+                    mode,
                     ocrHelper,
                     geminiParser
                 ) { current, total ->
-                    progressDialog.setMessage(getString(R.string.reparse_progress, current, total))
+                    processedSoFar = current
+                    if (progressDialog.isShowing) {
+                        progressDialog.setMessage(progressText(current, total))
+                    }
                 }
-                progressDialog.dismiss()
-                if (count > 0) {
-                    Toast.makeText(
-                        this@SettingsActivity,
-                        getString(R.string.reparse_completed, count),
-                        Toast.LENGTH_LONG
-                    ).show()
+                if (progressDialog.isShowing) progressDialog.dismiss()
+                if (summary.updatedCount > 0) {
+                    val toastMsg = if (cloudReady) {
+                        getString(
+                            R.string.reparse_completed_cloud,
+                            summary.updatedCount,
+                            summary.cloudSuccessCount,
+                            summary.localFallbackCount
+                        )
+                    } else {
+                        getString(R.string.reparse_completed, summary.updatedCount)
+                    }
+                    Toast.makeText(this@SettingsActivity, toastMsg, Toast.LENGTH_LONG).show()
                 } else {
                     Toast.makeText(
                         this@SettingsActivity,
@@ -279,8 +624,15 @@ class SettingsActivity : AppCompatActivity() {
                         Toast.LENGTH_LONG
                     ).show()
                 }
+            } catch (_: kotlinx.coroutines.CancellationException) {
+                if (progressDialog.isShowing) progressDialog.dismiss()
+                Toast.makeText(
+                    this@SettingsActivity,
+                    getString(R.string.reparse_cancelled, processedSoFar),
+                    Toast.LENGTH_LONG
+                ).show()
             } catch (e: Exception) {
-                progressDialog.dismiss()
+                if (progressDialog.isShowing) progressDialog.dismiss()
                 Toast.makeText(
                     this@SettingsActivity,
                     getString(R.string.reparse_failed, e.message ?: ""),

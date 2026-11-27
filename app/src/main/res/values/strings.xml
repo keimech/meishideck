@@ -121,13 +121,15 @@
     <string name="interaction_note_hint">Optional note…</string>
     <string name="action_rescan">Rescan from Images</string>
     <string name="rescan_dialog_title">Rescan from Images</string>
-    <string name="rescan_dialog_message">Re-parse front and back card images to update contact details? Notes and custom tags will be preserved.</string>
+    <string name="rescan_dialog_message">Re-parse front and back card images on-device to update contact details? Notes and custom tags will be preserved.</string>
+    <string name="rescan_dialog_message_cloud">Re-parse front and back card images using Cloud Gemini API (%s)? Notes and custom tags will be preserved.</string>
 
     <!-- EditContactActivity -->
     <string name="add_tag_title">Add Tag</string>
     <string name="add">Add</string>
     <string name="tag_name_hint">Tag name</string>
-    <string name="rescan_success">Rescanned — review and save</string>
+    <string name="rescan_success">Rescanned on-device — review and save</string>
+    <string name="rescan_success_cloud">Rescanned with Cloud Gemini (%s) — review and save</string>
     <string name="rescan_no_images">Could not read images — they may have been deleted</string>
     <string name="saved">Saved</string>
 
@@ -232,7 +234,7 @@
     <!-- About & Batch Scan -->
     <string name="about_view_source">View Source</string>
     <string name="version_format">Version %1$s (build %2$d)</string>
-    <string name="about_message">Version %1$s (build %2$d)\nBuilt: %3$s\n\nScan, store, and search business cards entirely on-device — no account, no cloud, no data leaves your phone.\n\nOpen source (LGPL v3)\ngithub.com/keimech/gemini-contactcard-scanner\n\nLibraries\n• CameraX — Apache 2.0\n• ML Kit Text Recognition — Google\n• ML Kit GenAI Prompt API (Gemini Nano) — Google\n• Room Database — Apache 2.0\n• Glide — Apache 2.0\n• ZXing — Apache 2.0\n• Material Components — Apache 2.0</string>
+    <string name="about_message">Version %1$s (build %2$d)\nBuilt: %3$s\n\nOffline-first business card scanner. Works 100%% on-device by default, with optional user-provided Gemini API key (BYOK) for high-accuracy cloud image parsing.\n\nOpen source (LGPL v3)\ngithub.com/keimech/gemini-contactcard-scanner\n\nLibraries\n• CameraX — Apache 2.0\n• ML Kit Text Recognition — Google\n• ML Kit GenAI Prompt API (Gemini Nano) — Google\n• Room Database — Apache 2.0\n• Glide — Apache 2.0\n• ZXing — Apache 2.0\n• Material Components — Apache 2.0</string>
     <string name="review_batch">Review Batch</string>
     <string name="action_batch_mode">Continuous Batch Scan</string>
     <string name="btn_system_camera">System Camera</string>
@@ -260,11 +262,19 @@
     <!-- Batch Re-parse / Audit -->
     <string name="action_batch_reparse">Auto-Audit &amp; Re-parse Cards</string>
     <string name="reparse_dialog_title">Auto-Audit &amp; Re-parse Cards</string>
-    <string name="reparse_dialog_message">Select contacts to re-parse using the latest OCR &amp; AI algorithms. User notes and custom tags will be preserved.</string>
+    <string name="reparse_dialog_message">Select contacts to re-parse using on-device OCR &amp; AI. User notes and custom tags will be preserved.</string>
+    <string name="reparse_dialog_message_cloud">Select contacts to re-parse using Cloud Gemini API (%s). User notes and custom tags will be preserved.</string>
     <string name="reparse_mode_low_accuracy">Low accuracy / incomplete cards only</string>
     <string name="reparse_mode_all">All cards with stored images</string>
-    <string name="reparse_progress">Re-parsing cards… %1$d / %2$d</string>
+    <string name="reparse_mode_low_accuracy_count">Low accuracy / incomplete cards only (%d)</string>
+    <string name="reparse_mode_cloud_unparsed_count">All unparsed cards (skip cloud-parsed: %d)</string>
+    <string name="reparse_mode_all_count">All cards with stored images (%d)</string>
+    <string name="reparse_mode_all_force_count">Force re-parse all cards including parsed (%d)</string>
+    <string name="reparse_cancelled">Re-parse cancelled (%d cards updated so far)</string>
+    <string name="reparse_progress">Re-parsing on-device… %1$d / %2$d</string>
+    <string name="reparse_progress_cloud">Re-parsing with Cloud Gemini (%1$s)… %2$d / %3$d</string>
     <string name="reparse_completed">Batch re-parse completed: %d cards updated!</string>
+    <string name="reparse_completed_cloud">Completed: %1$d updated (Cloud Gemini: %2$d, On-device fallback: %3$d)</string>
     <string name="reparse_no_eligible">No eligible cards found to re-parse</string>
     <string name="reparse_failed">Re-parse failed: %s</string>
 
@@ -290,17 +300,53 @@
     <string name="action_settings">Settings</string>
     <string name="settings_title">Settings</string>
     <string name="settings_section_appearance">Appearance</string>
-    <string name="settings_section_ai">On-Device AI &amp; OCR</string>
+    <string name="settings_section_ai">AI Parsing &amp; OCR</string>
     <string name="settings_section_data">Data Management</string>
     <string name="settings_section_about">About &amp; Privacy</string>
-    <string name="settings_ai_status_label">Gemini Nano Status</string>
+    <string name="settings_ai_status_label">On-Device Gemini Nano</string>
     <string name="settings_ai_checking">Checking device support…</string>
     <string name="settings_ai_available">Available (On-Device Ready)</string>
     <string name="settings_ai_downloadable">Downloadable (Tap to prepare)</string>
     <string name="settings_ai_downloading">Downloading model…</string>
     <string name="settings_ai_unavailable">Unavailable (Using enhanced rule parser)</string>
     <string name="settings_ai_prepare">Prepare AI Model</string>
-    <string name="settings_privacy_summary">100% offline. No internet permission, no cloud uploads, no tracking. All cards and AI parsing stay strictly on your device.</string>
+    <string name="settings_privacy_summary">Offline-first by default. No tracking or third-party servers. Card images are only sent directly to Google Gemini API when you explicitly enable Cloud AI with your own API key.</string>
+
+    <!-- Cloud Gemini API (BYOK) -->
+    <string name="settings_cloud_gemini_title">Cloud Gemini API (BYOK)</string>
+    <string name="settings_cloud_gemini_subtitle">Send card photos directly to Gemini for high-accuracy parsing (falls back on-device when offline)</string>
+    <string name="settings_cloud_status_ready">Ready (%s)</string>
+    <string name="settings_cloud_status_no_key">Enabled — API key required</string>
+    <string name="settings_cloud_status_off">Offline-only (Disabled)</string>
+    <string name="settings_cloud_api_key_hint">Gemini API Key (AIza…)</string>
+    <string name="settings_cloud_api_key_saved_hint">Saved key: %s</string>
+    <string name="settings_cloud_save_key">Save Key</string>
+    <string name="settings_cloud_clear_key">Clear</string>
+    <string name="settings_cloud_test_connection">Test Connection</string>
+    <string name="settings_cloud_get_key">Get API Key</string>
+    <string name="settings_cloud_fetch_models">Fetch Models</string>
+    <string name="settings_cloud_fetching_models">Fetching available models…</string>
+    <string name="settings_cloud_select_model_title">Select Gemini Model</string>
+    <string name="settings_cloud_no_models">No compatible Gemini models found</string>
+    <string name="settings_cloud_model_label">Model</string>
+    <string name="settings_cloud_model_flash">3.8 Flash</string>
+    <string name="settings_cloud_model_lite">3.5 Flash-Lite</string>
+    <string name="settings_cloud_model_pro">4 Neon</string>
+    <string name="settings_cloud_model_custom_hint">Model ID (e.g. gemini-3.8-flash)</string>
+    <string name="settings_cloud_key_saved">API key encrypted and saved</string>
+    <string name="settings_cloud_key_cleared">API key cleared</string>
+    <string name="settings_cloud_key_save_failed">Failed to save API key securely</string>
+    <string name="settings_cloud_model_invalid">Invalid model ID format</string>
+    <string name="settings_cloud_testing">Testing connection…</string>
+    <string name="settings_cloud_test_ok">Connection successful! Ready to parse with %s.</string>
+    <string name="settings_cloud_err_missing_key">Please enter an API key first</string>
+    <string name="settings_cloud_err_invalid_model">Invalid model ID</string>
+    <string name="settings_cloud_err_offline">Device is offline</string>
+    <string name="settings_cloud_err_auth">Authentication failed — check your API key</string>
+    <string name="settings_cloud_err_model_not_found">Model not found — check the model ID</string>
+    <string name="settings_cloud_err_rate_limited">Rate limit or quota exceeded (HTTP 429)</string>
+    <string name="settings_cloud_err_network">Network error: %s</string>
+    <string name="settings_cloud_err_api">API error: %s</string>
     <string name="settings_export_csv">Export CSV</string>
     <string name="settings_backup_zip">Backup Archive (ZIP)</string>
     <string name="settings_restore_backup">Restore from Backup</string>

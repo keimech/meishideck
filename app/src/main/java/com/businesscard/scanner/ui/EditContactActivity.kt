@@ -104,8 +104,9 @@ class EditContactActivity : AppCompatActivity() {
                 lifecycleScope.launch {
                     setBusy(true)
                     try {
-                        val updated = viewModel.rescanCard(this@EditContactActivity, card, ocrHelper, geminiParser)
-                        if (updated != null) {
+                        val outcome = viewModel.rescanCardWithDetails(this@EditContactActivity, card, ocrHelper, geminiParser)
+                        if (outcome != null) {
+                            val updated = outcome.card
                             binding.editPersonName.setText(updated.personName)
                             binding.editPhoneticName.setText(updated.phoneticName)
                             binding.editCompanyName.setText(updated.companyName)
@@ -115,7 +116,22 @@ class EditContactActivity : AppCompatActivity() {
                             binding.editEmail.setText(updated.email)
                             binding.editWebsite.setText(updated.website)
                             binding.editAddress.setText(updated.address)
-                            Toast.makeText(this@EditContactActivity, getString(R.string.rescan_success), Toast.LENGTH_SHORT).show()
+                            if (outcome.usedCloud) {
+                                val updatedTags = com.businesscard.scanner.util.TagUtils.markCloudParsed(
+                                    binding.editTags.text.toString()
+                                )
+                                binding.editTags.setText(updatedTags)
+                                renderTagChips(updatedTags)
+                            }
+                            val msg = if (outcome.usedCloud) {
+                                getString(
+                                    R.string.rescan_success_cloud,
+                                    com.businesscard.scanner.util.GeminiApiSettings.getModel(this@EditContactActivity)
+                                )
+                            } else {
+                                getString(R.string.rescan_success)
+                            }
+                            Toast.makeText(this@EditContactActivity, msg, Toast.LENGTH_LONG).show()
                         } else {
                             Toast.makeText(this@EditContactActivity, getString(R.string.rescan_no_images), Toast.LENGTH_LONG).show()
                         }

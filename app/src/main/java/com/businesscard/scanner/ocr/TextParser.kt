@@ -394,8 +394,31 @@ object TextParser {
 
     private fun isValidPhoneDigitCount(count: Int) = count in 7..15
 
+    /**
+     * クラウド Gemini API の解析結果を優先しつつ、欠落フィールドをローカル解析結果で補完する。
+     * 注意: phoneticName はローカル簡易変換による英単語誤変換を防ぐため、クラウド側の結果をそのまま信頼する。
+     */
+    fun mergeWithCloudResult(
+        cloud: ParsedContact,
+        localFallback: ParsedContact
+    ): ParsedContact {
+        return ParsedContact(
+            personName = cloud.personName.ifBlank { localFallback.personName },
+            phoneticName = cloud.phoneticName,
+            companyName = cloud.companyName.ifBlank { localFallback.companyName },
+            jobTitle = cloud.jobTitle.ifBlank { localFallback.jobTitle },
+            phone = cloud.phone.ifBlank { localFallback.phone },
+            mobile = cloud.mobile.ifBlank { localFallback.mobile },
+            email = cloud.email.ifBlank { localFallback.email },
+            website = cloud.website.ifBlank { localFallback.website },
+            address = cloud.address.ifBlank { localFallback.address },
+            handwrittenNote = cloud.handwrittenNote.ifBlank { localFallback.handwrittenNote },
+            handwrittenDate = cloud.handwrittenDate.ifBlank { localFallback.handwrittenDate }
+        )
+    }
+
     // 日本（090/080/070/+81 90/80/70）および豪州（04/+614）の携帯番号判定
-    private fun isMobile(number: String): Boolean {
+    internal fun isMobile(number: String): Boolean {
         val digits = number.filter { it.isDigit() }
         return digits.startsWith("090") ||
             digits.startsWith("080") ||
@@ -578,9 +601,13 @@ object TextParser {
                 "tech", "global", "japan", "studio", "lab", "system", "systems", "company", "limited"
             )
             val words = lower.split(WHITESPACE)
-            if (isRomajiName && words.none { commonBusinessWords.contains(it) }) {
+            if (isRomajiName && words.size >= 2 && words.none { commonBusinessWords.contains(it) }) {
                 val converted = CjkUtils.romajiToHiragana(trimmed)
-                if (converted.isNotBlank() && converted != companyName && !COMPANY_INDICATORS.any { converted.contains(it) }) {
+                // 変換後にアルファベットが残る場合は日本語のローマ字読みではない（一般英単語）ため除外
+                val isPureHiragana = converted.isNotBlank() && converted.all { c ->
+                    c == ' ' || c == '-' || (c.code in 0x3040..0x309F)
+                }
+                if (isPureHiragana && converted != companyName && !COMPANY_INDICATORS.any { converted.contains(it) }) {
                     return converted
                 }
             }

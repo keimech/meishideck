@@ -464,30 +464,63 @@ class ScanActivity : AppCompatActivity() {
             val ocrResult = ocrHelper.recognizeFileWithLayout(this@ScanActivity, imagePath)
             val text = ocrResult.plainText
             val annotatedText = ocrResult.layoutAnnotatedText
+
             if (text.isNotBlank()) {
                 if (!job.back) {
                     annotatedFrontByCardId[job.cardId] = annotatedText
                 } else {
                     annotatedBackByCardId[job.cardId] = annotatedText
                 }
+            }
 
-                val index = resultIds.indexOf(job.cardId)
-                val previous = batchResults.getOrNull(index)
-                val currentFrontText = if (!job.back) text else previous?.rawTextFront.orEmpty()
-                val currentBackText = if (job.back) text else previous?.rawTextBack.orEmpty()
-                val annotatedFront = annotatedFrontByCardId[job.cardId].orEmpty()
-                val annotatedBack = annotatedBackByCardId[job.cardId].orEmpty()
-                val currentFrontPath = previous?.frontImagePath.orEmpty()
-                val currentBackPath = previous?.backImagePath.orEmpty()
+            val index = resultIds.indexOf(job.cardId)
+            val previous = batchResults.getOrNull(index)
+            val currentFrontText = if (!job.back) text else previous?.rawTextFront.orEmpty()
+            val currentBackText = if (job.back) text else previous?.rawTextBack.orEmpty()
+            val annotatedFront = annotatedFrontByCardId[job.cardId].orEmpty()
+            val annotatedBack = annotatedBackByCardId[job.cardId].orEmpty()
+            val currentFrontPath = previous?.frontImagePath.orEmpty()
+            val currentBackPath = previous?.backImagePath.orEmpty()
 
-                val parsed = TextParser.parseSmart(
-                    frontText = currentFrontText,
-                    backText = currentBackText,
-                    geminiParser = geminiParser,
-                    annotatedFrontText = annotatedFront,
-                    annotatedBackText = annotatedBack
-                )
-                val initialTags = previous?.tags ?: job.tag
+            // 1. クラウド Gemini API が有効なら画像直接マルチモーダル解析を最優先実行
+            //    （ローカル OCR が空だったデザイン名刺・手書き名刺も救済可能）
+            val cloudParsed = com.businesscard.scanner.ocr.GeminiCloudClient.parseCardImages(
+                context = this@ScanActivity,
+                ocrHelper = ocrHelper,
+                frontImagePath = currentFrontPath,
+                backImagePath = currentBackPath,
+                frontOcrHint = currentFrontText,
+                backOcrHint = currentBackText
+            )
+
+            val parsed = when {
+                cloudParsed != null -> {
+                    val localRule = if (currentFrontText.isNotBlank() || currentBackText.isNotBlank()) {
+                        TextParser.parse(currentFrontText, currentBackText)
+                    } else {
+                        TextParser.ParsedContact()
+                    }
+                    TextParser.mergeWithCloudResult(cloudParsed, localRule)
+                }
+                currentFrontText.isNotBlank() || currentBackText.isNotBlank() -> {
+                    TextParser.parseSmart(
+                        frontText = currentFrontText,
+                        backText = currentBackText,
+                        geminiParser = geminiParser,
+                        annotatedFrontText = annotatedFront,
+                        annotatedBackText = annotatedBack
+                    )
+                }
+                else -> null
+            }
+
+            if (parsed != null) {
+                val baseTags = previous?.tags ?: job.tag
+                val initialTags = if (cloudParsed != null) {
+                    com.businesscard.scanner.util.TagUtils.markCloudParsed(baseTags)
+                } else {
+                    baseTags
+                }
 
                 val result = ParsedResult(
                     personName = parsed.personName,

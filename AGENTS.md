@@ -8,7 +8,7 @@ This document serves as a comprehensive operational and architectural guide for 
 
 - **App Name:** Gemini Contact Card Scanner
 - **Package Name:** `com.businesscard.scanner`
-- **Core Philosophy:** **Offline-first & Privacy-first.** No network requests, no cloud dependencies, no analytics, no `android.permission.INTERNET` permission.
+- **Core Philosophy:** **Offline-first & Privacy-first (Opt-in BYOK Cloud AI).** Operates 100% on-device by default with no tracking, no accounts, and no developer-hosted servers. Users may optionally enable Google Gemini Developer API (`generativelanguage.googleapis.com`, HTTPS-only) using their own API key encrypted in `AndroidKeyStore`.
 - **Repository:** `https://github.com/keimech/gemini-contactcard-scanner`
 
 ---
@@ -43,6 +43,7 @@ app/src/main/java/com/businesscard/scanner/
 │   ├── BusinessCardRepository.kt # Repository bridging ViewModel and DB
 │   └── VCardParser.kt          # vCard (.vcf) import & parse logic
 ├── ocr/                        # OCR & GenAI Processing Layer
+│   ├── GeminiCloudClient.kt    # Opt-in cloud Gemini API (REST/HTTPS) multimodal image parser & connection tester
 │   ├── GeminiContactParser.kt  # On-device Gemini Nano parsing via ML Kit GenAI Prompt API
 │   ├── OcrHelper.kt            # ML Kit Text Recognition wrapper (Latin, Chinese, Japanese, Korean)
 │   ├── TextParser.kt           # Regex/rule-based fallback contact parser
@@ -71,6 +72,7 @@ app/src/main/java/com/businesscard/scanner/
     ├── BackupManager.kt        # ZIP v3 backup/restore, vCard/CSV import & CSV export utilities
     ├── ContactIntentUtils.kt   # Phone contacts insert intent, vCard share & safe activity launch
     ├── CsvUtils.kt             # CSV import / export utilities
+    ├── GeminiApiSettings.kt    # Opt-in Cloud Gemini API settings & AndroidKeyStore AES-GCM key storage
     ├── QrCodeUtils.kt          # Offline ZXing QR code bitmap generation
     ├── TagUtils.kt             # Comma-separated tag parsing, normalization, add/remove/merge
     └── VCardUtils.kt           # vCard export utilities
@@ -80,8 +82,9 @@ app/src/main/java/com/businesscard/scanner/
 
 ## 4. Key Components & Concepts
 
-### On-Device AI Parsing (`GeminiContactParser.kt`, `OcrHelper.kt`, `TextParser.kt`)
-- Uses `com.google.mlkit:genai-prompt` to interface with Gemini Nano via AICore (`maxOutputTokens = 512`).
+### Hybrid AI Parsing (`GeminiCloudClient.kt`, `GeminiContactParser.kt`, `OcrHelper.kt`, `TextParser.kt`)
+- **3-tier fallback pipeline**: Opt-in Cloud Gemini API (multimodal image direct parsing) → On-device Gemini Nano (`com.google.mlkit:genai-prompt`, `maxOutputTokens = 512`) → Enhanced rule-based `TextParser.kt`.
+- **Cloud Gemini API (BYOK)**: Disabled by default. When enabled in `SettingsActivity` with a user-provided API key (encrypted with `AndroidKeyStore` AES-256-GCM in `GeminiApiSettings`, excluded from cloud backups), `GeminiCloudClient` sends EXIF-corrected/resized card JPEG(s) directly to `generativelanguage.googleapis.com` over HTTPS (`x-goog-api-key` header) with `responseMimeType = "application/json"` and strict `responseSchema`. Automatically falls back on-device when offline or on any API error.
 - Uses `@Generable` annotated `GenerableParsedContact` data class for typed schema enforcement.
 - `OcrHelper.recognizeFileWithLayout()` applies EXIF orientation correction, adaptive dual-pass contrast OCR, and annotates large-font lines with `[LARGE]` layout hints for Gemini Nano while keeping clean plain text for database storage.
 - `TextParser.sanitizeAndMerge()` validates Gemini Nano output against raw OCR text (rejecting hallucinated phone/email values, FAX numbers, misclassified company/department names, invalid furigana, and bare email-domain websites) and complements missing fields with enhanced rule-based parsing (Japanese mobile `090/080/070`, FAX exclusion, Japanese titles & corporate indicators, multi-line Japanese addresses).
@@ -101,7 +104,7 @@ app/src/main/java/com/businesscard/scanner/
 - **Database:** SQLite DB located at `/data/data/com.businesscard.scanner/databases/business_card_database` (Version 6).
 - **Card Images:** Stored as JPGs in internal private storage `context.filesDir` (`/data/data/com.businesscard.scanner/files/`). Never saved to public gallery unless explicitly exported.
 - **Rescan from Stored Images:** Allows re-parsing already-loaded / stored business card images (`frontImagePath` / `backImagePath`) via `BusinessCardViewModel` from both `ContactDetailActivity` and `EditContactActivity` to update contact details while preserving user notes, manual tags, and interaction logs.
-- **Batch Audit & Re-parse Cards:** Allows users to trigger an automatic audit and batch re-parse of registered cards using the latest OCR & AI algorithms (`BusinessCardViewModel.batchReparseCards`), updating contact details while strictly preserving user notes, manual tags, and interaction history.
+- **Batch Audit & Re-parse Cards:** Allows users to trigger an automatic audit and batch re-parse of registered cards using the latest OCR & AI algorithms (`BusinessCardViewModel.batchReparseCards`), updating contact details while strictly preserving user notes, manual tags, and interaction history. When Cloud Gemini API is enabled, cards are processed up to 4-way in parallel (`Semaphore(4)`) with `Mutex`-serialized on-device fallback, and successfully cloud-parsed cards are auto-tagged with `TagUtils.TAG_CLOUD_PARSED` (`Gemini解析済`) so subsequent runs can skip already-parsed cards.
 - **Handwritten Notes & Date Extraction:** Automatically detects handwritten notes, marginalia, and dates on business cards during parsing (`GeminiContactParser` & `TextParser`), populating contact notes and automatically inserting an initial `InteractionLog` entry upon saving.
 - **Backups:** Version 3 ZIP backups include contact fields, phonetic names, interaction logs, original card photos, and raw OCR text. Older backups remain readable. Restore uses unique image filenames and a database transaction; failed restores remove newly created images. Duplicate contacts are skipped, including their associated logs.
 - **Deletion and merging:** Swipe deletion is committed after the Undo window; duplicate merging moves interaction logs to the surviving contact in the same database transaction.
@@ -110,7 +113,7 @@ app/src/main/java/com/businesscard/scanner/
 
 ## 5. Development & Strict Guidelines for Agents
 
-1. **NEVER add `INTERNET` permission:** The application must remain strictly offline-first. Do not introduce remote APIs, web SDKs, or cloud analytics.
+1. **Offline-First & Minimal Network Scope:** Keep the app strictly offline by default. Do not introduce analytics, crash reporters, ad SDKs, or developer backend servers. Network calls are permitted ONLY to the official `generativelanguage.googleapis.com` HTTPS endpoint when explicitly enabled by the user with their own API key (`GeminiApiSettings.isReadyToUse`), and API keys must never be logged or passed in URL query strings.
 2. **File Modifications:** ALWAYS use built-in tools (`write_file`, `replace_file_content`, `multi_replace_file_content`). NEVER use shell commands (`sed`, `echo >`, etc.) to edit files.
 3. **Room Database Migrations:** If modifying `BusinessCard` or `InteractionLog` entities, bump the database version in `AppDatabase.kt` and provide an explicit `Migration` object.
 4. **Error Handling:** On-device ML Kit / Gemini Nano operations must be wrapped in `try-catch` blocks and fail gracefully to fallback parsers.

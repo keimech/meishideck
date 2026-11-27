@@ -47,7 +47,7 @@ class OcrHelper {
     /**
      * EXIF の向き情報を補正して正立状態の Bitmap を読み込む。
      */
-    private fun decodeBitmapWithExif(path: String): Bitmap? {
+    internal fun decodeBitmapWithExif(path: String): Bitmap? {
         val raw = try {
             BitmapFactory.decodeFile(path)
         } catch (_: Exception) {

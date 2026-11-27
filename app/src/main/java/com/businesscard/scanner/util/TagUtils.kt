@@ -5,6 +5,21 @@ package com.businesscard.scanner.util
  */
 object TagUtils {
 
+    /** クラウド Gemini API で解析完了済みの名刺に自動付与するタグ */
+    const val TAG_CLOUD_PARSED = "Gemini解析済"
+
+    /**
+     * クラウド Gemini API で解析済みタグが付与されているかを判定する。
+     */
+    fun isCloudParsed(raw: String): Boolean =
+        parse(raw).any { it.equals(TAG_CLOUD_PARSED, ignoreCase = true) }
+
+    /**
+     * クラウド Gemini API 解析済みタグを重複なしで付与する。
+     */
+    fun markCloudParsed(raw: String): String =
+        if (isCloudParsed(raw)) join(parse(raw)) else add(raw, TAG_CLOUD_PARSED)
+
     /**
      * カンマ区切りのタグ文字列をトリム・空要素除去・重複排除したリストに変換する。
      */

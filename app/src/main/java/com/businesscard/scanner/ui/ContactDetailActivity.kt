@@ -534,9 +534,17 @@ class ContactDetailActivity : AppCompatActivity() {
                     Toast.makeText(this, getString(R.string.rescan_no_images), Toast.LENGTH_LONG).show()
                     return true
                 }
+                val rescanMsg = if (com.businesscard.scanner.util.GeminiApiSettings.isReadyToUse(this)) {
+                    getString(
+                        R.string.rescan_dialog_message_cloud,
+                        com.businesscard.scanner.util.GeminiApiSettings.getModel(this)
+                    )
+                } else {
+                    getString(R.string.rescan_dialog_message)
+                }
                 AlertDialog.Builder(this)
                     .setTitle(R.string.rescan_dialog_title)
-                    .setMessage(R.string.rescan_dialog_message)
+                    .setMessage(rescanMsg)
                     .setPositiveButton(R.string.btn_rescan) { _, _ ->
                         startActivity(
                             Intent(this, EditContactActivity::class.java)

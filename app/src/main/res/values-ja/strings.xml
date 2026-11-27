@@ -121,13 +121,15 @@
     <string name="interaction_note_hint">メモ（任意）…</string>
     <string name="action_rescan">画像から再解析</string>
     <string name="rescan_dialog_title">画像から再解析</string>
-    <string name="rescan_dialog_message">保存済みの表裏画像から連絡先情報を再解析して更新しますか？メモと手動タグは保持されます。</string>
+    <string name="rescan_dialog_message">保存済みの表裏画像を端末内 OCR・AI で再解析して更新しますか？メモと手動タグは保持されます。</string>
+    <string name="rescan_dialog_message_cloud">保存済みの表裏画像をクラウド Gemini API（%s）で再解析して更新しますか？メモと手動タグは保持されます。</string>
 
     <!-- 編集画面 -->
     <string name="add_tag_title">タグを追加</string>
     <string name="add">追加</string>
     <string name="tag_name_hint">タグ名</string>
-    <string name="rescan_success">再解析しました — 内容を確認して保存してください</string>
+    <string name="rescan_success">端末内 AI で再解析しました — 内容を確認して保存してください</string>
+    <string name="rescan_success_cloud">クラウド Gemini（%s）で再解析しました — 内容を確認して保存してください</string>
     <string name="rescan_no_images">画像を読み込めませんでした（削除済みの可能性があります）</string>
     <string name="saved">保存しました</string>
 
@@ -231,7 +233,7 @@
     <!-- アプリ情報・バッチスキャン -->
     <string name="about_view_source">ソースコードを見る</string>
     <string name="version_format">バージョン %1$s（ビルド %2$d）</string>
-    <string name="about_message">バージョン %1$s（ビルド %2$d）\nビルド日: %3$s\n\n名刺の撮影・AI 解析・管理をすべて端末内のみで完結します。アカウント登録やクラウド送信は一切行いません。\n\nオープンソース（LGPL v3）\ngithub.com/keimech/gemini-contactcard-scanner\n\n使用ライブラリ\n• CameraX — Apache 2.0\n• ML Kit Text Recognition — Google\n• ML Kit GenAI Prompt API (Gemini Nano) — Google\n• Room Database — Apache 2.0\n• Glide — Apache 2.0\n• ZXing — Apache 2.0\n• Material Components — Apache 2.0</string>
+    <string name="about_message">バージョン %1$s（ビルド %2$d）\nビルド日: %3$s\n\nオフライン優先の名刺スキャナーです。通常は端末内のみで完結し、設定から自身の Gemini API キー（BYOK）を有効化した場合のみ高精度なクラウド画像解析を利用できます。\n\nオープンソース（LGPL v3）\ngithub.com/keimech/gemini-contactcard-scanner\n\n使用ライブラリ\n• CameraX — Apache 2.0\n• ML Kit Text Recognition — Google\n• ML Kit GenAI Prompt API (Gemini Nano) — Google\n• Room Database — Apache 2.0\n• Glide — Apache 2.0\n• ZXing — Apache 2.0\n• Material Components — Apache 2.0</string>
     <string name="review_batch">確認へ進む</string>
     <string name="action_batch_mode">連続スキャンモード</string>
     <string name="btn_system_camera">標準カメラ</string>
@@ -259,11 +261,19 @@
     <!-- 一括再解析 -->
     <string name="action_batch_reparse">既存名刺を一括再解析</string>
     <string name="reparse_dialog_title">既存名刺の一括再解析</string>
-    <string name="reparse_dialog_message">最新の OCR・オンデバイス AI アルゴリズムで保存済み画像を再解析します。メモや手動タグはそのまま保持されます。</string>
+    <string name="reparse_dialog_message">端末内 OCR・オンデバイス AI で保存済み画像を再解析します。メモや手動タグはそのまま保持されます。</string>
+    <string name="reparse_dialog_message_cloud">クラウド Gemini API（%s）で保存済み画像を直接再解析します。メモや手動タグはそのまま保持されます。</string>
     <string name="reparse_mode_low_accuracy">未入力・精度が低い名刺のみ</string>
     <string name="reparse_mode_all">画像のあるすべての名刺</string>
-    <string name="reparse_progress">再解析中… %1$d / %2$d</string>
+    <string name="reparse_mode_low_accuracy_count">未入力・精度が低い名刺のみ（%d件）</string>
+    <string name="reparse_mode_cloud_unparsed_count">クラウド未解析のすべての名刺（%d件）</string>
+    <string name="reparse_mode_all_count">画像のあるすべての名刺（%d件）</string>
+    <string name="reparse_mode_all_force_count">すべての名刺を強制再解析（解析済み含む・%d件）</string>
+    <string name="reparse_cancelled">再解析を中断しました（%d件を更新済み）</string>
+    <string name="reparse_progress">端末内 AI で再解析中… %1$d / %2$d</string>
+    <string name="reparse_progress_cloud">クラウド Gemini（%1$s）で再解析中… %2$d / %3$d</string>
     <string name="reparse_completed">一括再解析が完了しました（%d件を更新）</string>
+    <string name="reparse_completed_cloud">一括再解析完了: %1$d件更新（クラウド Gemini: %2$d件 / 端末内フォールバック: %3$d件）</string>
     <string name="reparse_no_eligible">再解析対象の名刺が見つかりませんでした</string>
     <string name="reparse_failed">再解析に失敗しました: %s</string>
 
@@ -289,17 +299,53 @@
     <string name="action_settings">設定</string>
     <string name="settings_title">設定</string>
     <string name="settings_section_appearance">外観</string>
-    <string name="settings_section_ai">オンデバイス AI・OCR</string>
+    <string name="settings_section_ai">AI 解析・OCR</string>
     <string name="settings_section_data">データ管理</string>
     <string name="settings_section_about">アプリ情報・プライバシー</string>
-    <string name="settings_ai_status_label">Gemini Nano の状態</string>
+    <string name="settings_ai_status_label">オンデバイス Gemini Nano</string>
     <string name="settings_ai_checking">端末の対応状況を確認中…</string>
     <string name="settings_ai_available">利用可能（オンデバイス準備完了）</string>
     <string name="settings_ai_downloadable">ダウンロード可能（タップして準備）</string>
     <string name="settings_ai_downloading">モデルをダウンロード中…</string>
     <string name="settings_ai_unavailable">非対応（強化版ルール解析で動作）</string>
     <string name="settings_ai_prepare">AI モデルを準備</string>
-    <string name="settings_privacy_summary">完全オフライン動作。インターネット権限なし・クラウド送信なし・トラッキングなし。すべての名刺データと AI 解析は端末内のみで完結します。</string>
+    <string name="settings_privacy_summary">デフォルトは完全オフライン動作です。トラッキングや独自サーバーへの送信は一切ありません。クラウド AI を明示的に有効化した場合のみ、ご自身の API キーで Google Gemini API へ名刺画像を直接送信します。</string>
+
+    <!-- クラウド Gemini API (BYOK) -->
+    <string name="settings_cloud_gemini_title">クラウド Gemini API（BYOK）</string>
+    <string name="settings_cloud_gemini_subtitle">名刺画像を直接 Gemini へ送信して高精度に解析します（オフライン時は端末内解析へ自動切替）</string>
+    <string name="settings_cloud_status_ready">利用可能（%s）</string>
+    <string name="settings_cloud_status_no_key">ON — API キーを設定してください</string>
+    <string name="settings_cloud_status_off">オフライン専用（無効）</string>
+    <string name="settings_cloud_api_key_hint">Gemini API キー（AIza…）</string>
+    <string name="settings_cloud_api_key_saved_hint">保存済みキー: %s</string>
+    <string name="settings_cloud_save_key">キーを保存</string>
+    <string name="settings_cloud_clear_key">削除</string>
+    <string name="settings_cloud_test_connection">接続テスト</string>
+    <string name="settings_cloud_get_key">API キーを取得</string>
+    <string name="settings_cloud_fetch_models">最新モデル一覧を取得</string>
+    <string name="settings_cloud_fetching_models">利用可能なモデル一覧を取得中…</string>
+    <string name="settings_cloud_select_model_title">Gemini モデルを選択</string>
+    <string name="settings_cloud_no_models">利用可能な Gemini モデルが見つかりませんでした</string>
+    <string name="settings_cloud_model_label">使用モデル</string>
+    <string name="settings_cloud_model_flash">3.8 Flash</string>
+    <string name="settings_cloud_model_lite">3.5 Flash-Lite</string>
+    <string name="settings_cloud_model_pro">4 Neon</string>
+    <string name="settings_cloud_model_custom_hint">モデル ID（例: gemini-3.8-flash）</string>
+    <string name="settings_cloud_key_saved">API キーを暗号化して保存しました</string>
+    <string name="settings_cloud_key_cleared">API キーを削除しました</string>
+    <string name="settings_cloud_key_save_failed">API キーの安全な保存に失敗しました</string>
+    <string name="settings_cloud_model_invalid">モデル ID の形式が正しくありません</string>
+    <string name="settings_cloud_testing">接続を確認中…</string>
+    <string name="settings_cloud_test_ok">接続に成功しました（%s で解析可能です）</string>
+    <string name="settings_cloud_err_missing_key">先に API キーを入力してください</string>
+    <string name="settings_cloud_err_invalid_model">モデル ID が無効です</string>
+    <string name="settings_cloud_err_offline">端末がオフラインです</string>
+    <string name="settings_cloud_err_auth">認証に失敗しました。API キーを確認してください</string>
+    <string name="settings_cloud_err_model_not_found">指定されたモデルが見つかりません</string>
+    <string name="settings_cloud_err_rate_limited">利用上限またはレート制限に達しました（HTTP 429）</string>
+    <string name="settings_cloud_err_network">通信エラー: %s</string>
+    <string name="settings_cloud_err_api">API エラー: %s</string>
     <string name="settings_export_csv">CSV をエクスポート</string>
     <string name="settings_backup_zip">バックアップを作成（ZIP）</string>
     <string name="settings_restore_backup">バックアップから復元</string>
