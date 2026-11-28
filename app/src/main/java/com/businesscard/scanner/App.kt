@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.os.Build
 import android.os.Process
 import androidx.appcompat.app.AppCompatDelegate
+import com.businesscard.scanner.service.BatchReparseService
 import com.businesscard.scanner.ui.ReminderReceiver
 import java.io.File
 import java.io.PrintWriter
@@ -49,6 +50,7 @@ class App : Application() {
                 NotificationManager.IMPORTANCE_DEFAULT
             )
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+            BatchReparseService.createNotificationChannels(this)
         }
     }
 

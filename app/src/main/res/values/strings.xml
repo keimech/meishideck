@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Business Card Scanner</string>
+    <string name="app_name">MeishiDeck</string>
     <string name="scan_card">Scan Business Card</string>
     <string name="no_cards">No business cards yet.\nTap + to scan your first card!</string>
     <string name="search_hint">Search by name or company…</string>
@@ -234,7 +234,7 @@
     <!-- About & Batch Scan -->
     <string name="about_view_source">View Source</string>
     <string name="version_format">Version %1$s (build %2$d)</string>
-    <string name="about_message">Version %1$s (build %2$d)\nBuilt: %3$s\n\nOffline-first business card scanner. Works 100%% on-device by default, with optional user-provided Gemini API key (BYOK) for high-accuracy cloud image parsing.\n\nOpen source (LGPL v3)\ngithub.com/keimech/gemini-contactcard-scanner\n\nLibraries\n• CameraX — Apache 2.0\n• ML Kit Text Recognition — Google\n• ML Kit GenAI Prompt API (Gemini Nano) — Google\n• Room Database — Apache 2.0\n• Glide — Apache 2.0\n• ZXing — Apache 2.0\n• Material Components — Apache 2.0</string>
+    <string name="about_message">Version %1$s (build %2$d)\nBuilt: %3$s\n\nOffline-first business card scanner. Works 100%% on-device by default, with optional user-provided Gemini API key (BYOK) for high-accuracy cloud image parsing.\n\nOpen source (LGPL v3)\ngithub.com/keimech/meishideck\n\nLibraries\n• CameraX — Apache 2.0\n• ML Kit Text Recognition — Google\n• ML Kit GenAI Prompt API (Gemini Nano) — Google\n• Room Database — Apache 2.0\n• Glide — Apache 2.0\n• ZXing — Apache 2.0\n• Material Components — Apache 2.0</string>
     <string name="review_batch">Review Batch</string>
     <string name="action_batch_mode">Continuous Batch Scan</string>
     <string name="btn_system_camera">System Camera</string>
@@ -277,6 +277,16 @@
     <string name="reparse_completed_cloud">Completed: %1$d updated (Cloud Gemini: %2$d, On-device fallback: %3$d)</string>
     <string name="reparse_no_eligible">No eligible cards found to re-parse</string>
     <string name="reparse_failed">Re-parse failed: %s</string>
+    <string name="notification_channel_reparse_progress">Batch Re-parse Progress</string>
+    <string name="notification_channel_reparse_result">Batch Re-parse Results</string>
+    <string name="reparse_notification_title_running">Re-parsing Business Cards</string>
+    <string name="reparse_notification_title_done">Batch Re-parse Complete</string>
+    <string name="reparse_notification_title_cancelled">Batch Re-parse Cancelled</string>
+    <string name="reparse_notification_title_failed">Batch Re-parse Failed</string>
+    <string name="reparse_continue_in_background">Run in Background</string>
+    <string name="reparse_progress_bg_note">Continues safely in the background even when the screen turns off.</string>
+    <string name="reparse_started_background">Continuing in background (check notification bar for progress)</string>
+    <string name="reparse_row_running_hint">%s (tap to view/cancel)</string>
 
     <!-- Backup / Import Errors & Subjects -->
     <string name="backup_error_open">Could not open backup file</string>

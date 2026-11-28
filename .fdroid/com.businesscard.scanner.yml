@@ -6,12 +6,12 @@ Categories:
 
 License: LGPL-3.0-only
 
-Name: Gemini Contact Card Scanner
-AutoName: Gemini Contact Card Scanner
+Name: MeishiDeck
+AutoName: MeishiDeck
 
 AuthorName: Keimech
-SourceCode: https://github.com/keimech/gemini-contactcard-scanner
-IssueTracker: https://github.com/keimech/gemini-contactcard-scanner/issues
+SourceCode: https://github.com/keimech/meishideck
+IssueTracker: https://github.com/keimech/meishideck/issues
 
 Builds:
   - versionName: '1.4.0'

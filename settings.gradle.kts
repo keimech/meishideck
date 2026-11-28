@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "BusinessCardScanner"
+rootProject.name = "MeishiDeck"
 include(":app")

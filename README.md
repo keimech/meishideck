@@ -1,8 +1,8 @@
-# Gemini Contact Card Scanner (v1.4.0)
+# MeishiDeck (v1.4.0)
 
-[![Build](https://github.com/keimech/gemini-contactcard-scanner/actions/workflows/build.yml/badge.svg)](https://github.com/keimech/gemini-contactcard-scanner/actions/workflows/build.yml)
+[![Build](https://github.com/keimech/meishideck/actions/workflows/build.yml/badge.svg)](https://github.com/keimech/meishideck/actions/workflows/build.yml)
 
-An offline-first Android app for scanning, storing, and managing business cards using on-device OCR and Gemini Nano AI — no account, no cloud, no data ever leaves your device.
+An offline-first, privacy-focused Android app for scanning, storing, and managing business cards using on-device OCR and Gemini Nano AI — with optional BYOK (Bring Your Own Key) Cloud Gemini API support for high-accuracy multimodal parsing.
 
 ---
 
@@ -28,8 +28,8 @@ An offline-first Android app for scanning, storing, and managing business cards 
 
 ## Privacy
 
-- **No INTERNET permission** — the app cannot make network requests
-- All OCR, ML, and Gemini Nano AI processing happens 100% on-device
+- **Offline-first by default** — all OCR, ML, and Gemini Nano AI processing happens 100% on-device with no accounts and no developer-hosted servers
+- **Opt-in Cloud Gemini API (BYOK)** — disabled by default; when explicitly enabled with your own API key (encrypted via `AndroidKeyStore` AES-GCM and excluded from cloud backups), card images are sent directly over HTTPS to `generativelanguage.googleapis.com` only
 - Contact data is stored only in a local SQLite database in the app's private storage
 - Camera, microphone, and NFC are used only for on-device features, never to transmit data
 - Backups and exports are always user-initiated and go directly to your chosen app (Files, Drive, email, etc.)
@@ -52,8 +52,8 @@ An offline-first Android app for scanning, storing, and managing business cards 
 **Prerequisites:** JDK 17, Android SDK (API 34 platform + build-tools)
 
 ```bash
-git clone https://github.com/keimech/gemini-contactcard-scanner.git
-cd gemini-contactcard-scanner
+git clone https://github.com/keimech/meishideck.git
+cd meishideck
 ./gradlew assembleDebug          # debug APK → app/build/outputs/apk/debug/
 ./gradlew testDebugUnitTest      # unit tests
 ```
@@ -86,7 +86,7 @@ export KEY_PASSWORD=<your-key-password>
 
 ## Contributing
 
-Pull requests are welcome. Please keep changes offline-first — no cloud SDKs, no telemetry, no INTERNET permission.
+Pull requests are welcome. Please keep changes offline-first — no telemetry, no analytics, and no developer-hosted backend servers.
 
 ---
 

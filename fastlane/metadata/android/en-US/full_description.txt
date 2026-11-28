@@ -1,4 +1,4 @@
-Gemini Contact Card Scanner lets you capture, organise, and search business cards entirely on your device using on-device ML Kit OCR and Gemini Nano AI. No account, no cloud, no data ever leaves your phone.
+MeishiDeck lets you capture, organise, and search business cards privately on your device using on-device ML Kit OCR and Gemini Nano AI — with optional BYOK (Bring Your Own Key) Cloud Gemini API support. No account, no tracking, no developer servers.
 
 Point your camera at a card, tap Capture, and the app extracts the name, company, job title, phone numbers, email, website, and address using on-device ML Kit OCR and Gemini Nano structured AI extraction. A built-in parser debug panel shows exactly how each line was classified so you can spot and correct mistakes.
 
@@ -21,4 +21,4 @@ FEATURES
 
 PRIVACY
 
-The app has no INTERNET permission and cannot make network connections. All OCR, ML, and Gemini Nano AI processing uses bundled on-device models. Your contacts are stored only in a local database. Backups go directly to your chosen app — nothing is uploaded automatically.
+MeishiDeck works 100% offline on-device by default. All OCR, ML, and Gemini Nano AI processing uses on-device models, and your contacts are stored only in a local database. Optional Cloud Gemini API parsing is disabled by default and only communicates directly with Google's official API over HTTPS when you explicitly provide your own API key (encrypted in AndroidKeyStore). Backups go directly to your chosen app — nothing is uploaded automatically.

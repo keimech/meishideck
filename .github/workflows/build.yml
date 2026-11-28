@@ -77,6 +77,6 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "Business Card Scanner ${{ github.ref_name }}"
+          name: "MeishiDeck ${{ github.ref_name }}"
           files: "app/build/outputs/apk/release/*.apk"
           generate_release_notes: true

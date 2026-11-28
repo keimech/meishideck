@@ -48,6 +48,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag_name }}
-          name: "Business Card Scanner ${{ github.event.inputs.tag_name }}"
+          name: "MeishiDeck ${{ github.event.inputs.tag_name }}"
           files: "app/build/outputs/apk/release/*.apk"
           generate_release_notes: true

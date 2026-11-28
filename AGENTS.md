@@ -1,4 +1,4 @@
-# AGENTS.md — Gemini Contact Card Scanner
+# AGENTS.md — MeishiDeck
 
 This document serves as a comprehensive operational and architectural guide for AI agents working on this codebase.
 
@@ -6,10 +6,10 @@ This document serves as a comprehensive operational and architectural guide for 
 
 ## 1. Project Overview
 
-- **App Name:** Gemini Contact Card Scanner
+- **App Name:** MeishiDeck
 - **Package Name:** `com.businesscard.scanner`
 - **Core Philosophy:** **Offline-first & Privacy-first (Opt-in BYOK Cloud AI).** Operates 100% on-device by default with no tracking, no accounts, and no developer-hosted servers. Users may optionally enable Google Gemini Developer API (`generativelanguage.googleapis.com`, HTTPS-only) using their own API key encrypted in `AndroidKeyStore`.
-- **Repository:** `https://github.com/keimech/gemini-contactcard-scanner`
+- **Repository:** `https://github.com/keimech/meishideck`
 
 ---
 
@@ -45,12 +45,15 @@ app/src/main/java/com/businesscard/scanner/
 ├── ocr/                        # OCR & GenAI Processing Layer
 │   ├── GeminiCloudClient.kt    # Opt-in cloud Gemini API (REST/HTTPS) multimodal image parser & connection tester
 │   ├── GeminiContactParser.kt  # On-device Gemini Nano parsing via ML Kit GenAI Prompt API
+│   ├── CardReparseEngine.kt    # Shared single/batch re-parse engine (4-way cloud parallel + Mutex local fallback)
 │   ├── OcrHelper.kt            # ML Kit Text Recognition wrapper (Latin, Chinese, Japanese, Korean)
 │   ├── TextParser.kt           # Regex/rule-based fallback contact parser
 │   ├── AutoTagger.kt           # Automatic tag classification logic
 │   ├── ParsedResult.kt         # Data model for intermediate batch scan results
 │   ├── BatchResultWrapper.kt   # Parcelable wrapper for passing batch scan items
 │   └── CjkUtils.kt             # CJK, Hangul & multilingual space normalization utilities
+├── service/                    # Background Services
+│   └── BatchReparseService.kt  # Foreground Service (dataSync + WakeLock) for screen-off resilient batch re-parse
 ├── ui/                         # UI Presentation Layer (Activities & ViewModels)
 │   ├── MainActivity.kt         # Main contacts list, persistent search, tag filter, card thumbnails
 │   ├── ScanActivity.kt         # Fullscreen CameraX scan, card guide overlay, OCR & Gemini Nano extraction

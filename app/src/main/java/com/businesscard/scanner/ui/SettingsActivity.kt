@@ -1,8 +1,11 @@
 package com.businesscard.scanner.ui
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
@@ -13,13 +16,15 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.businesscard.scanner.BuildConfig
 import com.businesscard.scanner.R
 import com.businesscard.scanner.databinding.ActivitySettingsBinding
 import com.businesscard.scanner.ocr.GeminiCloudClient
 import com.businesscard.scanner.ocr.GeminiContactParser
-import com.businesscard.scanner.ocr.OcrHelper
+import com.businesscard.scanner.service.BatchReparseService
 import com.businesscard.scanner.util.BackupManager
 import com.businesscard.scanner.util.GeminiApiSettings
 import com.google.android.material.color.MaterialColors
@@ -36,6 +41,17 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySettingsBinding
     private val viewModel: BusinessCardViewModel by viewModels()
     private val statusGeminiParser = GeminiContactParser()
+    private var activeProgressDialog: AlertDialog? = null
+    private var pendingReparseMode: BusinessCardViewModel.ReparseMode? = null
+    private var lastHandledReparseEventId: Long = 0L
+
+    private val requestNotificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+            // 通知権限が許可・拒否いずれでも Foreground Service 自体は起動できるためそのまま開始する
+            val mode = pendingReparseMode ?: return@registerForActivityResult
+            pendingReparseMode = null
+            launchBackgroundReparse(mode)
+        }
 
     private val pickBackupFile = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let { restoreFromBackup(it) }
@@ -62,6 +78,7 @@ class SettingsActivity : AppCompatActivity() {
         setupAiSection()
         setupDataManagementSection()
         setupAboutSection()
+        observeBatchReparseState()
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -70,6 +87,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        safeDismissProgressDialog()
         statusGeminiParser.close()
         super.onDestroy()
     }
@@ -170,7 +188,12 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         binding.rowBatchReparse.setOnClickListener {
-            showBatchReparseDialog()
+            val running = BatchReparseService.state.value as? BatchReparseService.State.Running
+            if (running != null) {
+                showReparseProgressDialog(running)
+            } else {
+                showBatchReparseDialog()
+            }
         }
     }
 
@@ -564,83 +587,151 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun performBatchReparse(mode: BusinessCardViewModel.ReparseMode) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingReparseMode = mode
+            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        launchBackgroundReparse(mode)
+    }
+
+    private fun launchBackgroundReparse(mode: BusinessCardViewModel.ReparseMode) {
         val cloudReady = GeminiApiSettings.isReadyToUse(this)
         val model = GeminiApiSettings.getModel(this)
-        fun progressText(current: Int, total: Int): String = if (cloudReady) {
-            getString(R.string.reparse_progress_cloud, model, current, total)
+        BatchReparseService.start(this, mode)
+        showReparseProgressDialog(
+            BatchReparseService.State.Running(
+                current = 0,
+                total = 0,
+                updatedCount = 0,
+                usingCloud = cloudReady,
+                model = model
+            )
+        )
+    }
+
+    private fun formatReparseProgressText(state: BatchReparseService.State.Running): String =
+        if (state.usingCloud) {
+            getString(R.string.reparse_progress_cloud, state.model, state.current, state.total)
         } else {
-            getString(R.string.reparse_progress, current, total)
+            getString(R.string.reparse_progress, state.current, state.total)
         }
 
-        var reparseJob: kotlinx.coroutines.Job? = null
-        var processedSoFar = 0
-        val progressDialog = AlertDialog.Builder(this)
+    private fun formatReparseDialogMessage(state: BatchReparseService.State.Running): String =
+        "${formatReparseProgressText(state)}\n\n${getString(R.string.reparse_progress_bg_note)}"
+
+    private fun showReparseProgressDialog(state: BatchReparseService.State.Running) {
+        if (isDestroyed || isFinishing) return
+        val existing = activeProgressDialog
+        if (existing != null && existing.isShowing) {
+            existing.setMessage(formatReparseDialogMessage(state))
+            return
+        }
+        val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.reparse_dialog_title)
-            .setMessage(progressText(0, 0))
-            .setCancelable(false)
-            .setNegativeButton(R.string.cancel) { dialog, _ ->
-                reparseJob?.cancel()
-                dialog.dismiss()
+            .setMessage(formatReparseDialogMessage(state))
+            .setCancelable(true)
+            .setPositiveButton(R.string.reparse_continue_in_background) { d, _ ->
+                runCatching { d.dismiss() }
+                Toast.makeText(this, getString(R.string.reparse_started_background), Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.cancel) { d, _ ->
+                BatchReparseService.cancel(this)
+                runCatching { d.dismiss() }
+            }
+            .setOnDismissListener {
+                if (activeProgressDialog == it) {
+                    activeProgressDialog = null
+                }
             }
             .create()
+        activeProgressDialog = dialog
+        dialog.show()
+    }
 
-        progressDialog.show()
+    private fun safeDismissProgressDialog() {
+        val dialog = activeProgressDialog ?: return
+        activeProgressDialog = null
+        if (!isDestroyed && dialog.isShowing) {
+            runCatching { dialog.dismiss() }
+        }
+    }
 
-        reparseJob = lifecycleScope.launch {
-            val ocrHelper = OcrHelper()
-            val geminiParser = GeminiContactParser()
-            try {
-                if (!cloudReady) {
-                    geminiParser.warmup()
-                }
-                val summary = viewModel.batchReparseCards(
-                    this@SettingsActivity,
-                    mode,
-                    ocrHelper,
-                    geminiParser
-                ) { current, total ->
-                    processedSoFar = current
-                    if (progressDialog.isShowing) {
-                        progressDialog.setMessage(progressText(current, total))
+    private fun observeBatchReparseState() {
+        // 画面起動時にすでに完了済みの過去イベントが再トーストされないよう記録しておく
+        lastHandledReparseEventId = when (val initial = BatchReparseService.state.value) {
+            is BatchReparseService.State.Completed -> initial.eventId
+            is BatchReparseService.State.Cancelled -> initial.eventId
+            is BatchReparseService.State.Failed -> initial.eventId
+            else -> 0L
+        }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                BatchReparseService.state.collect { state ->
+                    when (state) {
+                        is BatchReparseService.State.Idle -> {
+                            binding.textBatchReparseStatus.visibility = View.GONE
+                        }
+                        is BatchReparseService.State.Running -> {
+                            val progress = formatReparseProgressText(state)
+                            binding.textBatchReparseStatus.visibility = View.VISIBLE
+                            binding.textBatchReparseStatus.text = getString(R.string.reparse_row_running_hint, progress)
+                            activeProgressDialog?.takeIf { it.isShowing }?.setMessage(
+                                formatReparseDialogMessage(state)
+                            )
+                        }
+                        is BatchReparseService.State.Completed -> {
+                            binding.textBatchReparseStatus.visibility = View.GONE
+                            safeDismissProgressDialog()
+                            if (state.eventId != lastHandledReparseEventId) {
+                                lastHandledReparseEventId = state.eventId
+                                val msg = if (state.updatedCount > 0) {
+                                    if (state.usingCloud) {
+                                        getString(
+                                            R.string.reparse_completed_cloud,
+                                            state.updatedCount,
+                                            state.cloudSuccessCount,
+                                            state.localFallbackCount
+                                        )
+                                    } else {
+                                        getString(R.string.reparse_completed, state.updatedCount)
+                                    }
+                                } else {
+                                    getString(R.string.reparse_no_eligible)
+                                }
+                                Toast.makeText(this@SettingsActivity, msg, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        is BatchReparseService.State.Cancelled -> {
+                            binding.textBatchReparseStatus.visibility = View.GONE
+                            safeDismissProgressDialog()
+                            if (state.eventId != lastHandledReparseEventId) {
+                                lastHandledReparseEventId = state.eventId
+                                Toast.makeText(
+                                    this@SettingsActivity,
+                                    getString(R.string.reparse_cancelled, state.updatedCount),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                        is BatchReparseService.State.Failed -> {
+                            binding.textBatchReparseStatus.visibility = View.GONE
+                            safeDismissProgressDialog()
+                            if (state.eventId != lastHandledReparseEventId) {
+                                lastHandledReparseEventId = state.eventId
+                                Toast.makeText(
+                                    this@SettingsActivity,
+                                    getString(R.string.reparse_failed, state.errorMessage),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
                     }
                 }
-                if (progressDialog.isShowing) progressDialog.dismiss()
-                if (summary.updatedCount > 0) {
-                    val toastMsg = if (cloudReady) {
-                        getString(
-                            R.string.reparse_completed_cloud,
-                            summary.updatedCount,
-                            summary.cloudSuccessCount,
-                            summary.localFallbackCount
-                        )
-                    } else {
-                        getString(R.string.reparse_completed, summary.updatedCount)
-                    }
-                    Toast.makeText(this@SettingsActivity, toastMsg, Toast.LENGTH_LONG).show()
-                } else {
-                    Toast.makeText(
-                        this@SettingsActivity,
-                        getString(R.string.reparse_no_eligible),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            } catch (_: kotlinx.coroutines.CancellationException) {
-                if (progressDialog.isShowing) progressDialog.dismiss()
-                Toast.makeText(
-                    this@SettingsActivity,
-                    getString(R.string.reparse_cancelled, processedSoFar),
-                    Toast.LENGTH_LONG
-                ).show()
-            } catch (e: Exception) {
-                if (progressDialog.isShowing) progressDialog.dismiss()
-                Toast.makeText(
-                    this@SettingsActivity,
-                    getString(R.string.reparse_failed, e.message ?: ""),
-                    Toast.LENGTH_LONG
-                ).show()
-            } finally {
-                ocrHelper.close()
-                geminiParser.close()
             }
         }
     }
@@ -825,7 +916,7 @@ class SettingsActivity : AppCompatActivity() {
                     startActivity(
                         Intent(
                             Intent.ACTION_VIEW,
-                            Uri.parse("https://github.com/keimech/gemini-contactcard-scanner")
+                            Uri.parse("https://github.com/keimech/meishideck")
                         )
                     )
                 } catch (e: ActivityNotFoundException) {
